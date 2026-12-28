@@ -61,8 +61,15 @@ func RequireProjectAccessID(access service.AccessService, db *gorm.DB, table, pa
 			c.Abort()
 			return
 		}
-		var projectID uuid.UUID
-		if err := db.Table(table).Select("project_id").Where("id = ? AND deleted_at IS NULL", id).Scan(&projectID).Error; err != nil {
+		// 注意：google/uuid.UUID 未实现 sql.Scanner，必须扫描为字符串再解析
+		var projectIDStr string
+		if err := db.Table(table).Select("project_id::text").Where("id = ? AND deleted_at IS NULL", id).Row().Scan(&projectIDStr); err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "resource not found"})
+			c.Abort()
+			return
+		}
+		projectID, err := uuid.Parse(projectIDStr)
+		if err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "resource not found"})
 			c.Abort()
 			return
