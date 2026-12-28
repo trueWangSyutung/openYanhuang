@@ -40,6 +40,9 @@ All notable changes to this project will be documented in this file.
 - 新增 PostgreSQL `text[]` / `uuid[]` 自定义模型类型，修复配置组 tags 创建报 malformed array literal
 - 新增演示资源初始化脚本，自动创建项目、环境、配置组、配置项、App、IP 地址组和 AB 实验
 - Android Demo 通过本地 `demo.properties` 注入 BuildConfig，App Key 不进入 Git
+- Android Demo 重写为 Kotlin + Jetpack Compose + Material 3 商城应用，包含首页、商品、详情、购物车、订单和个人中心
+- Android Demo 通过 `demo.properties` 注入 BuildConfig，App Key 不进入 Git
+- Android Demo 网络配置允许演示服务器明文 HTTP，并修复 Release APK 构建
 - 同步更新 API 协议、架构文档与仓库 README
 - 同步更新部署总览、API 协议、环境变量、Nginx 请求体上限与合规性说明
 
