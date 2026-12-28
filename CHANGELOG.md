@@ -56,6 +56,8 @@ All notable changes to this project will be documented in this file.
 - 修复 App 创建后 Secret 展示、审批通过/驳回意见、无意义占位统计等问题
 - Nginx 增加 `/api/v1/ws/` WebSocket 代理配置
 - API 请求体默认上限由 4MB 调整为可配置 20MB，Nginx `client_max_body_size` 调整为 25MB，以支持单个 10MB KV 埋点值
+- 发布管理端路由改为 HashRouter，使 SPA 刷新可直接依赖现有 Nginx 静态站点而无需重写规则
+- 二进制部署模式复用服务器现有端口 80，后端 API 仅监听 `127.0.0.1:9000` 并通过独立 Nginx snippet 代理 API、WebSocket 与健康检查
 - 文档移除前端 TypeScript 与不存在目录等过期描述
 
 ### Fixed
