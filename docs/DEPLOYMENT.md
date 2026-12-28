@@ -7,6 +7,7 @@
 | 方式 | 适用场景 | 推荐入口 | 配套文件 |
 | --- | --- | --- | --- |
 | Docker Compose | 单机快速上线、测试环境 | 本文档「Docker Compose 部署」 | `docker-compose.yml`、`Dockerfile`、`Dockerfile.frontend`、`nginx/nginx.conf`、`.env.example` |
+| Ubuntu 二进制 | 已有 PostgreSQL/Redis/Nginx 的裸机环境 | [deploy/binary/README.md](../deploy/binary/README.md) | `deploy/binary/deploy.sh`、`yanhuang.service`、`nginx-api-snippet.conf` |
 | Docker Compose + HTTPS | 单机生产环境 | 本文档「HTTPS 与反向代理」 | `nginx/nginx.ssl.conf.example` |
 | 宝塔面板（二进制/源码） | 已有宝塔面板的 Linux 服务器 | [deploy/baota/DEPLOY.md](../deploy/baota/DEPLOY.md) | `deploy/baota/deploy.sh`、`deploy/baota/nginx.conf`、`deploy/baota/init.sql` |
 | Kubernetes | 多副本集群部署 | [deploy/kubernetes/README.md](../deploy/kubernetes/README.md) | `deploy/kubernetes/api-deployment.yaml`、`database-deployment.yaml`、`frontend-deployment.yaml` |
@@ -263,6 +264,9 @@ docker compose exec api wget -qO- http://127.0.0.1:8080/health
 | [docs/API.md](API.md) | 完整 REST / WebSocket 接口协议 |
 | [docs/ARCHITECTURE.md](ARCHITECTURE.md) | 后端、前端、SDK 模块目录与职责边界 |
 | [docs/DEPLOYMENT.md](DEPLOYMENT.md) | 本文档：部署总览、Docker Compose、HTTPS、IP 地理、Kubernetes、运维 |
+| [deploy/binary/README.md](../deploy/binary/README.md) | Ubuntu 裸机二进制部署与运维 |
+| [deploy/binary/deploy.sh](../deploy/binary/deploy.sh) | 构建并同步二进制、前端和 systemd 服务 |
+| [deploy/binary/nginx-api-snippet.conf](../deploy/binary/nginx-api-snippet.conf) | 复用端口 80 的 API/WebSocket 反代片段 |
 | [deploy/baota/DEPLOY.md](../deploy/baota/DEPLOY.md) | 宝塔面板部署指南 |
 | [deploy/baota/deploy.sh](../deploy/baota/deploy.sh) | 宝塔自动部署脚本 |
 | [deploy/baota/nginx.conf](../deploy/baota/nginx.conf) | 宝塔站点 Nginx 配置 |

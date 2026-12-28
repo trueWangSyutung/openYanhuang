@@ -29,7 +29,7 @@ frontend/src/api
 ├── experiment.js          AB 实验与指标看板
 ├── approval.js            审批、审批规则、通知渠道
 ├── app.js                 应用与 App Key
-├── user.js                用户与角色
+├── user.js                用户、角色与子用户权限
 ├── device.js              设备与埋点
 ├── environment.js         环境与同步
 ├── ip.js                  IP 地址组
@@ -37,7 +37,17 @@ frontend/src/api
 └── index.js               聚合导出
 ```
 
-页面位于 `frontend/src/pages`，布局和公共能力分别位于 `layouts`、`stores`、`utils`。
+页面位于 `frontend/src/pages`，布局和公共能力分别位于 `layouts`、`stores`、`utils`。`SubUserPermissions.js` 负责子用户、全局/项目角色和自定义权限矩阵。
+
+## 部署
+
+```text
+deploy/binary        Ubuntu 裸机二进制、systemd、Nginx API/WebSocket 反代片段
+deploy/baota         宝塔部署脚本、Nginx、SQL
+deploy/kubernetes    API、PostgreSQL、Redis、前端清单
+```
+
+二进制模式的前端静态资源部署到现有 Nginx `root`，浏览器统一访问端口 80；后端只在 `127.0.0.1:9000` 监听，由 Nginx snippet 代理 `/api/`、`/api/v1/ws/` 和 `/health`。
 
 ## iOS SDK
 

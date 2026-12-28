@@ -230,6 +230,7 @@ SDK 隐私规则：
 | 场景 | 入口 | 说明 |
 | --- | --- | --- |
 | Docker Compose | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 推荐的一键部署、升级、备份与 HTTPS 指南 |
+| Ubuntu 二进制 | [deploy/binary/README.md](deploy/binary/README.md) | 独立二进制 + systemd，前端复用端口 80 |
 | 宝塔面板 | [deploy/baota/DEPLOY.md](deploy/baota/DEPLOY.md) | 二进制/源码部署、systemd、Nginx、数据库脚本 |
 | Kubernetes | [deploy/kubernetes/README.md](deploy/kubernetes/README.md) | API、PostgreSQL、Redis、前端 Deployment/Service/Ingress |
 | Nginx HTTPS | [nginx/nginx.ssl.conf.example](nginx/nginx.ssl.conf.example) | TLS、HSTS、API 限流与 WebSocket 长连接 |
