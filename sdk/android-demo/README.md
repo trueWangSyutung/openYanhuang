@@ -67,6 +67,18 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - 首次点击“授权”，同意后才允许 SDK 请求接口
 - 点击“分组”会缓存命中的 experiment/variant，用于后续“实验指标”
 
+## 网络问题排查
+
+- Demo 已声明 `android.permission.INTERNET`，该权限无需运行时申请。
+- Android 9+ 默认阻止明文 HTTP。当前网络安全配置允许：
+  - `http://43.155.171.192`
+  - `http://localhost`
+  - `http://127.0.0.1`
+  - `http://10.0.2.2`
+- Debug 包额外允许测试用明文 HTTP；Release 包只允许上述地址。
+- 真机必须能够访问服务器公网地址，并确认腾讯云安全组放行端口 80。
+- 修改 Server URL 后点击“拉取配置”，观察页面日志中的 `fetchConfig OK/FAIL`。
+
 ## 安全说明
 
 Demo 不存储 App Secret，只使用 App Key 和包名校验配置接口。设备 ID 默认通过 `DeviceProfile.fromContext()` 实时读取；可通过输入框覆盖，便于测试数据删除与匿名化流程。
