@@ -1,6 +1,9 @@
 # 构建阶段
 FROM golang:1.22-alpine AS builder
 
+ENV GOPROXY=https://goproxy.cn,direct \
+    GOSUMDB=sum.golang.google.cn
+
 WORKDIR /app
 
 # 安装依赖

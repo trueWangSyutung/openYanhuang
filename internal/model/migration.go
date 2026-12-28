@@ -45,6 +45,9 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := db.AutoMigrate(models...); err != nil {
 		return err
 	}
+	// 部署补丁：补齐 user_roles 关联表缺少的列（GORM AutoMigrate 未覆盖）
+	db.Exec("ALTER TABLE user_roles ADD COLUMN IF NOT EXISTS project_id uuid")
+	db.Exec("ALTER TABLE user_roles ADD COLUMN IF NOT EXISTS deleted_at timestamptz")
 	if err := ensureDeviceEventTable(db); err != nil {
 		return err
 	}
