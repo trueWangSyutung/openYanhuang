@@ -9,7 +9,7 @@ type IPGroup struct {
 	Name        string      `gorm:"size:128;not null" json:"name"`
 	Code        string      `gorm:"size:64;not null;uniqueIndex:idx_ip_group_project_code,priority:2,where:deleted_at IS NULL" json:"code"`
 	Description string      `gorm:"type:text" json:"description"`
-	Tags        []string    `gorm:"type:text[]" json:"tags"`
+	Tags        StringArray `gorm:"type:text[]" json:"tags"`
 	Status      string      `gorm:"size:16;default:'active'" json:"status"`
 	Addresses   []IPAddress `gorm:"foreignKey:GroupID" json:"addresses,omitempty"`
 }

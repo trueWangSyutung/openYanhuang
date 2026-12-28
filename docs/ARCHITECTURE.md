@@ -13,6 +13,7 @@ internal/middleware        请求 ID、认证、审计、限流、项目归属�
 internal/realtime          WebSocket Hub 与 Redis Pub/Sub
 internal/observability     Prometheus 与 OpenTelemetry
 internal/crypto            AES-GCM Secret 加密
+internal/model/array.go    PostgreSQL text[] / uuid[] 自定义类型
 tests                      项目结构与跨模块回归测试
 ```
 
@@ -42,7 +43,7 @@ frontend/src/api
 ## 部署
 
 ```text
-deploy/binary        Ubuntu 裸机二进制、systemd、Nginx API/WebSocket 反代片段
+deploy/binary        Ubuntu 裸机二进制、systemd、Nginx 反代片段、演示资源初始化脚本
 deploy/baota         宝塔部署脚本、Nginx、SQL
 deploy/kubernetes    API、PostgreSQL、Redis、前端清单
 ```

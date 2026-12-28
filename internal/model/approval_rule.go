@@ -18,7 +18,7 @@ type ApprovalRule struct {
 	TimeoutSeconds   int                `gorm:"default:0" json:"timeout_seconds"`
 	TimeoutAction    string             `gorm:"size:16;default:'hold'" json:"timeout_action"`
 	Enabled          bool               `gorm:"default:true" json:"enabled"`
-	NotifyChannelIDs []uuid.UUID        `gorm:"type:uuid[]" json:"notify_channel_ids"`
+	NotifyChannelIDs UUIDArray          `gorm:"type:uuid[]" json:"notify_channel_ids"`
 	Steps            []ApprovalRuleStep `gorm:"foreignKey:RuleID" json:"steps,omitempty"`
 }
 

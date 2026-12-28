@@ -1,0 +1,8 @@
+yanhuang.serverUrl=http://43.155.171.192
+yanhuang.projectId=replace-with-demo-project-id
+yanhuang.environment=production
+yanhuang.groupCode=demo_config
+yanhuang.appKey=replace-with-app-key
+yanhuang.packageName=com.yanhuang.sdk.demo
+yanhuang.appId=replace-with-app-id
+yanhuang.experimentId=replace-with-experiment-id

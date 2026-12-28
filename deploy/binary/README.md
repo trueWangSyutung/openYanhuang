@@ -62,6 +62,14 @@ systemctl restart yanhuang
 pg_dump -U yanhuang yanhuang | gzip > /var/backups/yanhuang-$(date +%F).sql.gz
 ```
 
+## 初始化演示资源
+
+```bash
+python3 deploy/binary/provision-demo.py
+```
+
+脚本会创建或复用 `demo` 项目、三套环境、`demo_config` 配置组、配置项、Android Demo App、IP 地址组和 AB 实验，并将 App Key 写入本地被 Git 忽略的 `sdk/android-demo/demo.properties`。
+
 ## 验证
 
 ```bash

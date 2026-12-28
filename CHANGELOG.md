@@ -37,6 +37,9 @@ All notable changes to this project will be documented in this file.
 - 子用户权限页面：项目角色、全局角色、自定义角色与细粒度权限矩阵
 - 角色管理 API、权限目录、用户角色批量分配和最后超级管理员保护
 - Android Demo App：隐私授权、实时设备档案、配置/分组、设备注册、心跳、KV 事件和实验指标上报
+- 新增 PostgreSQL `text[]` / `uuid[]` 自定义模型类型，修复配置组 tags 创建报 malformed array literal
+- 新增演示资源初始化脚本，自动创建项目、环境、配置组、配置项、App、IP 地址组和 AB 实验
+- Android Demo 通过本地 `demo.properties` 注入 BuildConfig，App Key 不进入 Git
 - 同步更新 API 协议、架构文档与仓库 README
 - 同步更新部署总览、API 协议、环境变量、Nginx 请求体上限与合规性说明
 

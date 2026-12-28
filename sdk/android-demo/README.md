@@ -12,6 +12,25 @@
 
 ## 构建
 
+先初始化演示资源（会弹出安全密码输入框）：
+
+```bash
+cd ../..
+python3 deploy/binary/provision-demo.py
+```
+
+脚本会创建或复用：
+
+- 项目：`demo`
+- 环境：`production`、`staging`、`dev`
+- 配置组：`demo_config`
+- 配置项：`welcome_title`、`max_retry`、`enable_cache`、`theme`、`demo_feature_enabled`
+- App：`com.yanhuang.sdk.demo`
+- IP 地址组：`demo_local`
+- AB 实验：`Demo 首页标题实验`
+
+生成的 `sdk/android-demo/demo.properties` 包含 App Key，权限为 `600`，已被 Git 忽略。可复制 `demo.properties.example` 手动配置。
+
 确保已经生成 SDK AAR：
 
 ```bash
@@ -40,7 +59,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 配置
 
-- 默认 Server：`http://43.155.171.192`（使用服务器上现有端口 80 的 API/WebSocket 代理）
+- 默认 Server：来自本地 `demo.properties`，当前部署为 `http://43.155.171.192`
+- 未提供 `demo.properties` 时回退到 `http://43.155.171.192`
 - Android 模拟器连接宿主机本地服务时可改为 `http://10.0.2.2:9000`
 - 真机通过公网部署地址使用时保持默认值，并确保设备允许目标网络；生产环境建议使用 HTTPS
 - 填写管理后台创建项目后得到的 Project ID、Environment、App Key、Package Name

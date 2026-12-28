@@ -13,8 +13,8 @@ type ConfigGroup struct {
 	Name        string       `gorm:"size:128;not null" json:"name"`
 	Code        string       `gorm:"size:64;not null;uniqueIndex:idx_project_group_code,priority:2,where:deleted_at IS NULL" json:"code"`
 	Description string       `gorm:"type:text" json:"description"`
-	Tags        []string     `gorm:"type:text[]" json:"tags"`
-	OwnerIDs    []uuid.UUID  `gorm:"type:uuid[]" json:"owner_ids"`
+	Tags        StringArray  `gorm:"type:text[]" json:"tags"`
+	OwnerIDs    UUIDArray    `gorm:"type:uuid[]" json:"owner_ids"`
 	Status      string       `gorm:"size:16;default:'active'" json:"status"`
 	Project     Project      `gorm:"foreignKey:ProjectID" json:"project,omitempty"`
 	ConfigItems []ConfigItem `gorm:"foreignKey:GroupID" json:"config_items,omitempty"`
@@ -29,7 +29,7 @@ type ConfigItem struct {
 	ValueType    string          `gorm:"size:16;not null" json:"value_type"` // number, string, boolean
 	DefaultValue string          `gorm:"not null" json:"default_value"`
 	Description  string          `gorm:"size:512" json:"description"`
-	Tags         []string        `gorm:"type:text[]" json:"tags"`
+	Tags         StringArray     `gorm:"type:text[]" json:"tags"`
 	Constraints  JSON            `gorm:"type:jsonb" json:"constraints"`
 	Status       string          `gorm:"size:16;default:'draft'" json:"status"` // draft, pending_review, published, archived
 	CreatedBy    uuid.UUID       `gorm:"type:uuid;not null" json:"created_by"`

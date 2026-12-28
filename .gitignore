@@ -74,6 +74,7 @@ sdk/android-demo/build/
 sdk/android-demo/**/build/
 sdk/android/local.properties
 sdk/android-demo/local.properties
+sdk/android-demo/demo.properties
 local.properties
 .gradle/
 .kotlin/

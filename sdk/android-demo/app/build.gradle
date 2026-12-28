@@ -2,9 +2,23 @@ plugins {
     id 'com.android.application'
 }
 
+def demoPropertiesFile = rootProject.file('demo.properties')
+def demoProperties = new Properties()
+if (demoPropertiesFile.exists()) {
+    demoPropertiesFile.withInputStream { demoProperties.load(it) }
+}
+
+def demoProperty = { String key, String fallback ->
+    demoProperties.getProperty(key, fallback) ?: fallback
+}
+
 android {
     namespace 'com.yanhuang.sdk.demo'
     compileSdk 35
+
+    buildFeatures {
+        buildConfig true
+    }
 
     defaultConfig {
         applicationId 'com.yanhuang.sdk.demo'
@@ -12,6 +26,14 @@ android {
         targetSdk 35
         versionCode 1
         versionName '0.2.0'
+
+        buildConfigField 'String', 'SERVER_URL', "\"${demoProperty('yanhuang.serverUrl', 'http://43.155.171.192')}\""
+        buildConfigField 'String', 'PROJECT_ID', "\"${demoProperty('yanhuang.projectId', '')}\""
+        buildConfigField 'String', 'ENVIRONMENT', "\"${demoProperty('yanhuang.environment', 'production')}\""
+        buildConfigField 'String', 'GROUP_CODE', "\"${demoProperty('yanhuang.groupCode', 'demo_config')}\""
+        buildConfigField 'String', 'APP_KEY', "\"${demoProperty('yanhuang.appKey', '')}\""
+        buildConfigField 'String', 'PACKAGE_NAME', "\"${demoProperty('yanhuang.packageName', 'com.yanhuang.sdk.demo')}\""
+        buildConfigField 'String', 'EXPERIMENT_ID', "\"${demoProperty('yanhuang.experimentId', '')}\""
     }
 
     buildTypes {

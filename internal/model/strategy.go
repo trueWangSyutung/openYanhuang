@@ -29,10 +29,10 @@ type ReleaseStrategy struct {
 // StrategyCondition 策略条件
 type StrategyCondition struct {
 	BaseModel
-	StrategyID uuid.UUID `gorm:"type:uuid;not null;index" json:"strategy_id"`
-	Dimension  string    `gorm:"size:64;not null" json:"dimension"` // brand, model, os, app_version, ip_country, ip_province, ip_group
-	Operator   string    `gorm:"size:16;not null" json:"operator"`  // in, not_in, eq, gte, lte, gt, lt
-	Values     []string  `gorm:"type:text[];not null" json:"values"`
+	StrategyID uuid.UUID   `gorm:"type:uuid;not null;index" json:"strategy_id"`
+	Dimension  string      `gorm:"size:64;not null" json:"dimension"` // brand, model, os, app_version, ip_country, ip_province, ip_group
+	Operator   string      `gorm:"size:16;not null" json:"operator"`  // in, not_in, eq, gte, lte, gt, lt
+	Values     StringArray `gorm:"type:text[];not null" json:"values"`
 }
 
 // StrategyOverride 策略配置覆盖
@@ -46,7 +46,7 @@ type StrategyOverride struct {
 // Whitelist 白名单
 type Whitelist struct {
 	BaseModel
-	StrategyID uuid.UUID `gorm:"type:uuid;not null;index" json:"strategy_id"`
-	Type       string    `gorm:"size:32;not null" json:"type"` // device_id, ip, ip_cidr, ip_group, user_id
-	Values     []string  `gorm:"type:text[];not null" json:"values"`
+	StrategyID uuid.UUID   `gorm:"type:uuid;not null;index" json:"strategy_id"`
+	Type       string      `gorm:"size:32;not null" json:"type"` // device_id, ip, ip_cidr, ip_group, user_id
+	Values     StringArray `gorm:"type:text[];not null" json:"values"`
 }

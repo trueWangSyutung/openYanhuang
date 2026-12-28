@@ -39,10 +39,10 @@ type Variant struct {
 // ExperimentTargeting 实验定向
 type ExperimentTargeting struct {
 	BaseModel
-	ExperimentID uuid.UUID `gorm:"type:uuid;not null;index" json:"experiment_id"`
-	Dimension    string    `gorm:"size:64;not null" json:"dimension"`
-	Operator     string    `gorm:"size:16;not null" json:"operator"`
-	Values       []string  `gorm:"type:text[];not null" json:"values"`
+	ExperimentID uuid.UUID   `gorm:"type:uuid;not null;index" json:"experiment_id"`
+	Dimension    string      `gorm:"size:64;not null" json:"dimension"`
+	Operator     string      `gorm:"size:16;not null" json:"operator"`
+	Values       StringArray `gorm:"type:text[];not null" json:"values"`
 }
 
 // ExperimentMetric 实验指标定义

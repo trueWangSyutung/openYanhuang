@@ -79,12 +79,12 @@ public final class MainActivity extends Activity {
     }
 
     private void restore() {
-        serverUrl.setText(preferences.getString("server_url", "http://43.155.171.192"));
-        projectId.setText(preferences.getString("project_id", ""));
-        environment.setText(preferences.getString("environment", "production"));
-        groupCode.setText(preferences.getString("group_code", ""));
-        appKey.setText(preferences.getString("app_key", ""));
-        packageName.setText(preferences.getString("package_name", getPackageName()));
+        serverUrl.setText(preferences.getString("server_url", BuildConfig.SERVER_URL));
+        projectId.setText(preferences.getString("project_id", BuildConfig.PROJECT_ID));
+        environment.setText(preferences.getString("environment", BuildConfig.ENVIRONMENT));
+        groupCode.setText(preferences.getString("group_code", BuildConfig.GROUP_CODE));
+        appKey.setText(preferences.getString("app_key", BuildConfig.APP_KEY));
+        packageName.setText(preferences.getString("package_name", BuildConfig.PACKAGE_NAME));
         deviceId.setText(preferences.getString("device_id", ""));
     }
 
@@ -198,7 +198,13 @@ public final class MainActivity extends Activity {
     private String reportMetric() throws YanHuangException {
         String experimentId = preferences.getString("last_experiment_id", "");
         String variantId = preferences.getString("last_variant_id", "");
-        if (TextUtils.isEmpty(experimentId) || TextUtils.isEmpty(variantId)) {
+        if (TextUtils.isEmpty(experimentId)) {
+            experimentId = BuildConfig.EXPERIMENT_ID;
+        }
+        if (TextUtils.isEmpty(experimentId)) {
+            throw YanHuangException.invalidEvent("Demo 配置中没有实验 ID");
+        }
+        if (TextUtils.isEmpty(variantId)) {
             GroupConfigSnapshot snapshot = client.fetchGroupConfig();
             if (snapshot.getExperiment() == null) {
                 throw YanHuangException.invalidEvent("当前分组没有命中实验");
