@@ -1,0 +1,268 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Table,
+  Button,
+  Space,
+  Modal,
+  Input,
+  message,
+  Typography,
+  Tag,
+  Tabs,
+} from 'antd';
+import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  CommentOutlined,
+} from '@ant-design/icons';
+import { approvalApi } from '../api/api';
+import { useAuthStore } from '../stores/auth';
+import { hasPermission } from '../utils/permissions';
+import {
+  APPROVAL_STATUS_COLORS,
+  APPROVAL_STATUS_LABELS,
+  APPROVAL_TYPE_LABELS,
+  ENV_COLORS,
+  ENV_LABELS,
+  PRIORITY_COLORS,
+  PRIORITY_LABELS,
+  getErrorMessage,
+} from '../utils/labels';
+
+const { Title } = Typography;
+
+function ApprovalList() {
+  const [approvals, setApprovals] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState('pending');
+  const [commentModalVisible, setCommentModalVisible] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [comment, setComment] = useState('');
+  const [actionModalVisible, setActionModalVisible] = useState(false);
+  const [actionType, setActionType] = useState('approve');
+  const [actionTicket, setActionTicket] = useState(null);
+  const [actionComment, setActionComment] = useState('');
+  const [actionSubmitting, setActionSubmitting] = useState(false);
+  const { user } = useAuthStore();
+  const canApprove = hasPermission(user, 'approval', 'approve');
+  const canReject = hasPermission(user, 'approval', 'reject');
+
+  const fetchApprovals = useCallback(async () => {
+    setLoading(true);
+    try {
+      let res;
+      if (activeTab === 'pending') {
+        res = await approvalApi.listPending({ page: 1, page_size: 100 });
+      } else {
+        res = await approvalApi.listMy({ page: 1, page_size: 100 });
+      }
+      setApprovals(res.data.items || []);
+    } catch (error) {
+      message.error(getErrorMessage(error, '获取审批列表失败'));
+    } finally {
+      setLoading(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    fetchApprovals();
+  }, [fetchApprovals]);
+
+  const openActionModal = (record, type) => {
+    setActionTicket(record);
+    setActionType(type);
+    setActionComment('');
+    setActionModalVisible(true);
+  };
+
+  const handleSubmitAction = async () => {
+    if (!actionTicket) return;
+    if (actionType === 'reject' && !actionComment.trim()) {
+      message.warning('请填写驳回原因');
+      return;
+    }
+    setActionSubmitting(true);
+    try {
+      if (actionType === 'approve') {
+        await approvalApi.approve(actionTicket.id, { comment: actionComment.trim() });
+        message.success('审批通过');
+      } else {
+        await approvalApi.reject(actionTicket.id, { comment: actionComment.trim() });
+        message.success('已驳回');
+      }
+      setActionModalVisible(false);
+      fetchApprovals();
+    } catch (error) {
+      message.error(getErrorMessage(error, '操作失败'));
+    } finally {
+      setActionSubmitting(false);
+    }
+  };
+
+  const handleComment = (record) => {
+    setSelectedTicket(record);
+    setComment('');
+    setCommentModalVisible(true);
+  };
+
+  const handleSubmitComment = async () => {
+    if (!comment.trim()) {
+      message.warning('请输入评论内容');
+      return;
+    }
+    try {
+      await approvalApi.comment(selectedTicket.id, { comment: comment.trim() });
+      message.success('评论成功');
+      setCommentModalVisible(false);
+      fetchApprovals();
+    } catch (error) {
+      message.error(getErrorMessage(error, '评论失败'));
+    }
+  };
+
+  const columns = [
+    {
+      title: '类型',
+      dataIndex: 'type',
+      key: 'type',
+      render: (text) => APPROVAL_TYPE_LABELS[text] || text,
+    },
+    {
+      title: '环境',
+      dataIndex: 'environment',
+      key: 'environment',
+      render: (text) => (
+        <Tag color={ENV_COLORS[text]}>{ENV_LABELS[text] || text}</Tag>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      key: 'status',
+      render: (text) => (
+        <Tag color={APPROVAL_STATUS_COLORS[text]}>
+          {APPROVAL_STATUS_LABELS[text] || text}
+        </Tag>
+      ),
+    },
+    {
+      title: '优先级',
+      dataIndex: 'priority',
+      key: 'priority',
+      render: (text) => (
+        <Tag color={PRIORITY_COLORS[text]}>{PRIORITY_LABELS[text] || text}</Tag>
+      ),
+    },
+    {
+      title: '提交原因',
+      dataIndex: 'submit_reason',
+      key: 'submit_reason',
+      ellipsis: true,
+    },
+    {
+      title: '创建时间',
+      dataIndex: 'created_at',
+      key: 'created_at',
+      render: (text) => new Date(text).toLocaleString(),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      render: (_, record) => (
+        <Space>
+          {record.status === 'pending' && activeTab === 'pending' && (
+            <>
+              {canApprove && (
+                <Button
+                  type="link"
+                  icon={<CheckCircleOutlined />}
+                  onClick={() => openActionModal(record, 'approve')}
+                >
+                  通过
+                </Button>
+              )}
+              {canReject && (
+                <Button
+                  type="link"
+                  danger
+                  icon={<CloseCircleOutlined />}
+                  onClick={() => openActionModal(record, 'reject')}
+                >
+                  驳回
+                </Button>
+              )}
+            </>
+          )}
+          <Button
+            type="link"
+            icon={<CommentOutlined />}
+            onClick={() => handleComment(record)}
+          >
+            评论
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
+  const tabItems = [
+    {
+      key: 'pending',
+      label: '待我审批',
+    },
+    {
+      key: 'my',
+      label: '我发起的',
+    },
+  ];
+
+  return (
+    <div>
+      <Title level={4}>审批中心</Title>
+
+      <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
+
+      <Table
+        columns={columns}
+        dataSource={approvals}
+        loading={loading}
+        rowKey="id"
+      />
+
+      <Modal
+        title={actionType === 'approve' ? '通过审批' : '驳回审批'}
+        open={actionModalVisible}
+        onCancel={() => setActionModalVisible(false)}
+        onOk={handleSubmitAction}
+        okText={actionType === 'approve' ? '确认通过' : '确认驳回'}
+        okButtonProps={{ danger: actionType === 'reject' }}
+        confirmLoading={actionSubmitting}
+      >
+        <Input.TextArea
+          value={actionComment}
+          onChange={(e) => setActionComment(e.target.value)}
+          placeholder={
+            actionType === 'reject' ? '请输入驳回原因' : '可填写审批意见（可选）'
+          }
+          rows={4}
+        />
+      </Modal>
+
+      <Modal
+        title="添加评论"
+        open={commentModalVisible}
+        onCancel={() => setCommentModalVisible(false)}
+        onOk={handleSubmitComment}
+      >
+        <Input.TextArea
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          placeholder="请输入评论"
+          rows={4}
+        />
+      </Modal>
+    </div>
+  );
+}
+
+export default ApprovalList;

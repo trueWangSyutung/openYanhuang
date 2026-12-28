@@ -1,0 +1,358 @@
+-- 炎黄云配置平台 - 数据库初始化脚本
+-- 使用方法: psql -U yanhuang -d yanhuang -f init.sql
+
+-- 启用 UUID 扩展
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- 项目表
+CREATE TABLE IF NOT EXISTS projects (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(128) NOT NULL,
+    code VARCHAR(64) NOT NULL UNIQUE,
+    description TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    deleted_at TIMESTAMP
+);
+
+-- 配置组合表
+CREATE TABLE IF NOT EXISTS config_groups (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    name VARCHAR(128) NOT NULL,
+    code VARCHAR(64) NOT NULL,
+    description TEXT,
+    tags TEXT[],
+    owner_ids UUID[],
+    status VARCHAR(16) DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    deleted_at TIMESTAMP
+);
+
+-- 配置项表
+CREATE TABLE IF NOT EXISTS config_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    group_id UUID NOT NULL REFERENCES config_groups(id),
+    key VARCHAR(128) NOT NULL,
+    value_type VARCHAR(16) NOT NULL,
+    default_value TEXT NOT NULL,
+    description VARCHAR(512),
+    tags TEXT[],
+    constraints JSONB,
+    status VARCHAR(16) DEFAULT 'published',
+    created_by UUID NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    deleted_at TIMESTAMP
+);
+
+-- 配置版本表
+CREATE TABLE IF NOT EXISTS config_versions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    config_item_id UUID NOT NULL REFERENCES config_items(id),
+    version_number INT NOT NULL,
+    value TEXT NOT NULL,
+    change_type VARCHAR(32) NOT NULL,
+    change_diff JSONB,
+    published_by UUID,
+    published_at TIMESTAMP DEFAULT NOW(),
+    approval_id UUID,
+    UNIQUE(config_item_id, version_number)
+);
+
+-- 放量策略表
+CREATE TABLE IF NOT EXISTS release_strategies (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(128) NOT NULL,
+    project_id UUID NOT NULL REFERENCES projects(id),
+    config_group_id UUID NOT NULL REFERENCES config_groups(id),
+    environment VARCHAR(32) NOT NULL,
+    priority INT DEFAULT 0,
+    rollout_percentage INT DEFAULT 100,
+    hash_salt VARCHAR(64),
+    enabled BOOLEAN DEFAULT true,
+    start_time TIMESTAMP,
+    end_time TIMESTAMP,
+    created_by UUID NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    deleted_at TIMESTAMP
+);
+
+-- 策略条件表
+CREATE TABLE IF NOT EXISTS strategy_conditions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    strategy_id UUID NOT NULL REFERENCES release_strategies(id) ON DELETE CASCADE,
+    dimension VARCHAR(64) NOT NULL,
+    operator VARCHAR(16) NOT NULL,
+    values TEXT[] NOT NULL
+);
+
+-- 策略配置覆盖表
+CREATE TABLE IF NOT EXISTS strategy_overrides (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    strategy_id UUID NOT NULL REFERENCES release_strategies(id) ON DELETE CASCADE,
+    config_key VARCHAR(128) NOT NULL,
+    value TEXT NOT NULL
+);
+
+-- 白名单表
+CREATE TABLE IF NOT EXISTS whitelists (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    strategy_id UUID NOT NULL REFERENCES release_strategies(id) ON DELETE CASCADE,
+    type VARCHAR(32) NOT NULL,
+    values TEXT[] NOT NULL
+);
+
+-- AB实验表
+CREATE TABLE IF NOT EXISTS experiments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(128) NOT NULL,
+    project_id UUID NOT NULL REFERENCES projects(id),
+    config_group_id UUID NOT NULL REFERENCES config_groups(id),
+    environment VARCHAR(32) NOT NULL,
+    description TEXT,
+    hypothesis TEXT,
+    status VARCHAR(16) DEFAULT 'draft',
+    hash_salt VARCHAR(64) NOT NULL,
+    start_time TIMESTAMP,
+    end_time TIMESTAMP,
+    created_by UUID NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    deleted_at TIMESTAMP
+);
+
+-- 实验变体表
+CREATE TABLE IF NOT EXISTS variants (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    experiment_id UUID NOT NULL REFERENCES experiments(id) ON DELETE CASCADE,
+    name VARCHAR(64) NOT NULL,
+    is_control BOOLEAN DEFAULT false,
+    config_values JSONB NOT NULL,
+    traffic_weight INT NOT NULL
+);
+
+-- 实验定向表
+CREATE TABLE IF NOT EXISTS experiment_targeting (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    experiment_id UUID NOT NULL REFERENCES experiments(id) ON DELETE CASCADE,
+    dimension VARCHAR(64) NOT NULL,
+    operator VARCHAR(16) NOT NULL,
+    values TEXT[] NOT NULL
+);
+
+-- 实验指标表
+CREATE TABLE IF NOT EXISTS experiment_metrics (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    experiment_id UUID NOT NULL REFERENCES experiments(id) ON DELETE CASCADE,
+    name VARCHAR(64) NOT NULL,
+    type VARCHAR(16) NOT NULL,
+    unit VARCHAR(32),
+    aggregation VARCHAR(16) NOT NULL,
+    is_primary BOOLEAN DEFAULT false
+);
+
+-- 审批单表
+CREATE TABLE IF NOT EXISTS approval_tickets (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    type VARCHAR(32) NOT NULL,
+    target_id UUID NOT NULL,
+    target_snapshot JSONB NOT NULL,
+    change_diff JSONB,
+    environment VARCHAR(32) NOT NULL,
+    status VARCHAR(16) DEFAULT 'pending',
+    priority VARCHAR(16) DEFAULT 'normal',
+    submitter_id UUID NOT NULL,
+    submit_reason TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    resolved_at TIMESTAMP,
+    deleted_at TIMESTAMP
+);
+
+-- 审批记录表
+CREATE TABLE IF NOT EXISTS approval_records (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    ticket_id UUID NOT NULL REFERENCES approval_tickets(id),
+    approver_id UUID NOT NULL,
+    action VARCHAR(16) NOT NULL,
+    comment TEXT,
+    action_at TIMESTAMP DEFAULT NOW()
+);
+
+-- 用户表
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    username VARCHAR(64) NOT NULL UNIQUE,
+    email VARCHAR(128) NOT NULL UNIQUE,
+    password_hash VARCHAR(128) NOT NULL,
+    full_name VARCHAR(128),
+    status VARCHAR(16) DEFAULT 'active',
+    need_change_password BOOLEAN DEFAULT false,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    deleted_at TIMESTAMP
+);
+
+-- 角色表
+CREATE TABLE IF NOT EXISTS roles (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(64) NOT NULL UNIQUE,
+    code VARCHAR(32) NOT NULL UNIQUE,
+    description VARCHAR(256),
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    deleted_at TIMESTAMP
+);
+
+-- 权限表
+CREATE TABLE IF NOT EXISTS permissions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    resource VARCHAR(64) NOT NULL,
+    action VARCHAR(32) NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW(),
+    UNIQUE(resource, action)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_permissions_resource_action ON permissions(resource, action);
+
+-- 用户角色关联表
+CREATE TABLE IF NOT EXISTS user_roles (
+    user_id UUID NOT NULL REFERENCES users(id),
+    role_id UUID NOT NULL REFERENCES roles(id),
+    project_id UUID,
+    PRIMARY KEY (user_id, role_id)
+);
+
+-- 角色权限关联表
+CREATE TABLE IF NOT EXISTS role_permissions (
+    role_id UUID NOT NULL REFERENCES roles(id),
+    permission_id UUID NOT NULL REFERENCES permissions(id),
+    PRIMARY KEY (role_id, permission_id)
+);
+
+-- 审计日志表
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    actor_id UUID NOT NULL,
+    action VARCHAR(64) NOT NULL,
+    resource_type VARCHAR(64) NOT NULL,
+    resource_id UUID,
+    before_snapshot JSONB,
+    after_snapshot JSONB,
+    ip_address INET,
+    user_agent TEXT,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- 应用表
+CREATE TABLE IF NOT EXISTS apps (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    name VARCHAR(128) NOT NULL,
+    package_name VARCHAR(128) NOT NULL UNIQUE,
+    app_key VARCHAR(64) NOT NULL UNIQUE,
+    app_secret VARCHAR(128) NOT NULL,
+    description VARCHAR(512),
+    status VARCHAR(16) DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    deleted_at TIMESTAMP
+);
+
+-- 创建索引
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_group_code ON config_groups(project_id, code) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_key ON config_items(project_id, key) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_config_items_group ON config_items(group_id);
+CREATE INDEX IF NOT EXISTS idx_config_items_key ON config_items(project_id, key);
+CREATE INDEX IF NOT EXISTS idx_config_versions_item ON config_versions(config_item_id, version_number DESC);
+CREATE INDEX IF NOT EXISTS idx_strategies_group_env ON release_strategies(config_group_id, environment);
+CREATE INDEX IF NOT EXISTS idx_experiments_status ON experiments(project_id, status);
+CREATE INDEX IF NOT EXISTS idx_approval_tickets_status ON approval_tickets(project_id, status);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON audit_logs(actor_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_resource ON audit_logs(resource_type, resource_id);
+CREATE INDEX IF NOT EXISTS idx_apps_project ON apps(project_id);
+CREATE INDEX IF NOT EXISTS idx_apps_package ON apps(package_name);
+CREATE INDEX IF NOT EXISTS idx_apps_key ON apps(app_key);
+
+-- 插入默认角色
+INSERT INTO roles (name, code, description) VALUES
+('超级管理员', 'super_admin', '拥有系统全部权限'),
+('管理员', 'admin', '用户角色分配、全局配置管理'),
+('配置管理员', 'config_manager', '创建/编辑/删除配置项与组合'),
+('开发人员', 'developer', '创建/编辑配置项（需审批后发布）'),
+('审核人员', 'auditor', '审批配置变更，查看审计日志'),
+('观察者', 'viewer', '只读权限')
+ON CONFLICT (code) DO NOTHING;
+
+-- 插入默认权限
+INSERT INTO permissions (resource, action, name) VALUES
+('project', 'read', '查看项目'),
+('project', 'create', '创建项目'),
+('project', 'update', '更新项目'),
+('project', 'delete', '删除项目'),
+('config_group', 'create', '创建配置组合'),
+('config_group', 'read', '查看配置组合'),
+('config_group', 'update', '更新配置组合'),
+('config_group', 'delete', '删除配置组合'),
+('config_item', 'create', '创建配置项'),
+('config_item', 'read', '查看配置项'),
+('config_item', 'update', '更新配置项'),
+('config_item', 'delete', '删除配置项'),
+('config_item', 'publish', '发布配置项'),
+('config_item', 'rollback', '回滚配置项'),
+('release_strategy', 'read', '查看放量策略'),
+('release_strategy', 'create', '创建放量策略'),
+('release_strategy', 'update', '更新放量策略'),
+('release_strategy', 'delete', '删除放量策略'),
+('experiment', 'create', '创建实验'),
+('experiment', 'read', '查看实验'),
+('experiment', 'manage', '管理实验'),
+('approval', 'read', '查看审批单'),
+('approval', 'create', '提交审批单'),
+('approval', 'approve', '审批通过'),
+('approval', 'reject', '审批驳回'),
+('app', 'read', '查看应用'),
+('app', 'create', '创建应用'),
+('app', 'update', '更新应用'),
+('app', 'delete', '删除应用'),
+('user', 'manage', '管理用户'),
+('audit_log', 'read', '查看审计日志')
+ON CONFLICT (resource, action) DO NOTHING;
+
+-- 为超级管理员角色分配所有权限
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM roles r, permissions p
+WHERE r.code = 'super_admin'
+ON CONFLICT DO NOTHING;
+
+-- 为管理员角色分配权限
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM roles r, permissions p
+WHERE r.code = 'admin' AND p.resource != 'user'
+ON CONFLICT DO NOTHING;
+
+-- 为观察者角色分配只读权限
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM roles r, permissions p
+WHERE r.code = 'viewer' AND p.action IN ('read')
+ON CONFLICT DO NOTHING;
+
+-- 创建默认管理员用户 (密码: admin)
+-- 密码使用 bcrypt 加密
+INSERT INTO users (username, email, password_hash, full_name, status, need_change_password) VALUES
+('admin', 'admin@yanhuang.local', '$2a$10$2gJPn/O/JZSJrMAFurV6/./dKCpnlbPGDPMHPladtA6L8sWFhfhTi', '系统管理员', 'active', true)
+ON CONFLICT (username) DO NOTHING;
+
+-- 为默认管理员分配超级管理员角色
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.id, r.id
+FROM users u, roles r
+WHERE u.username = 'admin' AND r.code = 'super_admin'
+ON CONFLICT DO NOTHING;

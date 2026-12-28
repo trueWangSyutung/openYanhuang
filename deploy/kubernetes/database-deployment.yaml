@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: yanhuang-postgres
+spec:
+  serviceName: yanhuang-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: yanhuang-postgres
+  template:
+    metadata:
+      labels:
+        app: yanhuang-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: yanhuang
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: yanhuang-secrets
+                  key: postgres-password
+            - name: POSTGRES_DB
+              value: yanhuang
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-storage
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: yanhuang-postgres
+spec:
+  selector:
+    app: yanhuang-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: yanhuang-redis
+spec:
+  serviceName: yanhuang-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: yanhuang-redis
+  template:
+    metadata:
+      labels:
+        app: yanhuang-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 6379
+          volumeMounts:
+            - name: redis-storage
+              mountPath: /data
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+  volumeClaimTemplates:
+    - metadata:
+        name: redis-storage
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: yanhuang-redis
+spec:
+  selector:
+    app: yanhuang-redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+  type: ClusterIP
+
+# Secret 请通过 kubectl create secret 创建，详见 deploy/kubernetes/README.md

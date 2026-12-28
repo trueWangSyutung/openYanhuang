@@ -1,0 +1,152 @@
+package service
+
+import (
+	"errors"
+
+	"github.com/yanhuang/yanhuang/internal/model"
+	"github.com/yanhuang/yanhuang/internal/repository"
+	"gorm.io/gorm"
+)
+
+type permissionDef struct {
+	Resource string
+	Action   string
+	Name     string
+}
+
+var permissionDefs = []permissionDef{
+	{"project", "read", "查看项目"},
+	{"project", "create", "创建项目"},
+	{"project", "update", "更新项目"},
+	{"project", "delete", "删除项目"},
+	{"config_group", "read", "查看配置组合"},
+	{"config_group", "create", "创建配置组合"},
+	{"config_group", "update", "更新配置组合"},
+	{"config_group", "delete", "删除配置组合"},
+	{"config_item", "read", "查看配置项"},
+	{"config_item", "create", "创建配置项"},
+	{"config_item", "update", "更新配置项"},
+	{"config_item", "delete", "删除配置项"},
+	{"config_item", "publish", "发布配置项"},
+	{"config_item", "rollback", "回滚配置项"},
+	{"release_strategy", "read", "查看放量策略"},
+	{"release_strategy", "create", "创建放量策略"},
+	{"release_strategy", "update", "更新放量策略"},
+	{"release_strategy", "delete", "删除放量策略"},
+	{"experiment", "read", "查看实验"},
+	{"experiment", "create", "创建实验"},
+	{"experiment", "manage", "管理实验"},
+	{"approval", "read", "查看审批单"},
+	{"approval", "create", "提交审批单"},
+	{"approval", "approve", "审批通过"},
+	{"approval", "reject", "审批驳回"},
+	{"app", "read", "查看应用"},
+	{"app", "create", "创建应用"},
+	{"app", "update", "更新应用"},
+	{"app", "delete", "删除应用"},
+	{"user", "manage", "管理用户"},
+	{"audit_log", "read", "查看审计日志"},
+}
+
+type roleDef struct {
+	Name        string
+	Code        string
+	Description string
+	Perms       []string
+}
+
+func allPermKeys() []string {
+	keys := make([]string, 0, len(permissionDefs))
+	for _, p := range permissionDefs {
+		keys = append(keys, p.Resource+":"+p.Action)
+	}
+	return keys
+}
+
+func readPermKeys() []string {
+	keys := make([]string, 0)
+	for _, p := range permissionDefs {
+		if p.Action == "read" {
+			keys = append(keys, p.Resource+":"+p.Action)
+		}
+	}
+	return keys
+}
+
+// seedRBAC 以幂等方式初始化权限与角色权限映射
+func seedRBAC(repo *repository.Repository) error {
+	perms := make(map[string]*model.Permission, len(permissionDefs))
+	for _, def := range permissionDefs {
+		p, err := repo.Permission.GetByResourceAction(def.Resource, def.Action)
+		if err != nil {
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			p = &model.Permission{Resource: def.Resource, Action: def.Action, Name: def.Name}
+			if err := repo.Permission.Create(p); err != nil {
+				return err
+			}
+		}
+		perms[def.Resource+":"+def.Action] = p
+	}
+
+	adminPerms := make([]string, 0)
+	for _, p := range permissionDefs {
+		if p.Resource == "user" {
+			continue
+		}
+		adminPerms = append(adminPerms, p.Resource+":"+p.Action)
+	}
+
+	roleDefs := []roleDef{
+		{"超级管理员", "super_admin", "拥有系统全部权限", allPermKeys()},
+		{"管理员", "admin", "全局配置管理，不含用户管理", adminPerms},
+		{"配置管理员", "config_manager", "创建/编辑/删除配置项、组合、策略与应用", []string{
+			"project:read",
+			"config_group:read", "config_group:create", "config_group:update", "config_group:delete",
+			"config_item:read", "config_item:create", "config_item:update", "config_item:delete", "config_item:publish", "config_item:rollback",
+			"release_strategy:read", "release_strategy:create", "release_strategy:update", "release_strategy:delete",
+			"experiment:read", "experiment:manage",
+			"approval:read", "approval:create",
+			"app:read", "app:create", "app:update", "app:delete",
+		}},
+		{"开发人员", "developer", "创建/编辑配置项（需审批后发布）", []string{
+			"project:read",
+			"config_group:read",
+			"config_item:read", "config_item:create", "config_item:update",
+			"release_strategy:read",
+			"experiment:read", "experiment:create", "experiment:manage",
+			"approval:read", "approval:create",
+			"app:read",
+		}},
+		{"审核人员", "auditor", "审批配置变更，查看审计日志", []string{
+			"project:read", "config_group:read", "config_item:read",
+			"release_strategy:read", "experiment:read", "app:read",
+			"approval:read", "approval:create", "approval:approve", "approval:reject",
+			"audit_log:read",
+		}},
+		{"观察者", "viewer", "只读权限", append(readPermKeys(), "approval:read")},
+	}
+
+	for _, def := range roleDefs {
+		role, err := repo.Role.GetByCode(def.Code)
+		if err != nil {
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			role = &model.Role{Name: def.Name, Code: def.Code, Description: def.Description}
+			if err := repo.Role.Create(role); err != nil {
+				return err
+			}
+		}
+		for _, key := range def.Perms {
+			if p, ok := perms[key]; ok {
+				if err := repo.Role.AddPermission(role.ID, p.ID); err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	return nil
+}

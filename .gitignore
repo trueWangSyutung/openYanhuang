@@ -1,0 +1,73 @@
+# Binaries
+/yanhuang
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+
+# Archives / deploy outputs
+*.zip
+*.tar.gz
+*.tgz
+deploy/**/ssl/
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.*
+!.env.example
+.env.local
+.env.*.local
+
+# Docker
+docker-compose.override.yml
+
+# Node
+node_modules/
+frontend/build/
+frontend/.env.local
+
+# Logs
+*.log
+logs/
+
+# Temporary
+tmp/
+temp/
+
+# iOS / Swift Package
+sdk/ios/.build/
+sdk/ios/.swiftpm/
+sdk/ios/.index-build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# Android / Gradle
+sdk/android/.gradle/
+sdk/android/build/
+sdk/android/**/build/
+sdk/android/local.properties
+local.properties
+.gradle/
+.kotlin/
+*.iml

@@ -1,0 +1,79 @@
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: postgres:16-alpine
+    container_name: yanhuang-postgres
+    environment:
+      POSTGRES_USER: yanhuang
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
+      POSTGRES_DB: yanhuang
+    ports:
+      # 仅绑定本机回环地址，便于本地开发连接，不对外暴露
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yanhuang"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: yanhuang-redis
+    ports:
+      # 仅绑定本机回环地址，便于本地开发连接，不对外暴露
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 炎黄 API 服务
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: yanhuang-api
+    environment:
+      YANHUANG_DATABASE_DSN: "host=postgres user=yanhuang password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required} dbname=yanhuang port=5432 sslmode=disable TimeZone=Asia/Shanghai"
+      YANHUANG_REDIS_ADDR: "redis:6379"
+      YANHUANG_JWT_SECRET: "${YANHUANG_JWT_SECRET:?YANHUANG_JWT_SECRET is required}"
+      YANHUANG_SERVER_PORT: 8080
+      YANHUANG_SERVER_MODE: "release"
+      YANHUANG_SERVER_ALLOWED_ORIGINS: "${YANHUANG_SERVER_ALLOWED_ORIGINS:-http://localhost}"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # Nginx 反向代理 + 前端静态资源
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: yanhuang-nginx
+    ports:
+      - "80:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,0 +1,57 @@
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import MainLayout from './layouts/MainLayout';
+import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
+import ProjectList from './pages/ProjectList';
+import ProjectDetail from './pages/ProjectDetail';
+import ConfigGroupList from './pages/ConfigGroupList';
+import ConfigItemList from './pages/ConfigItemList';
+import ReleaseStrategyList from './pages/ReleaseStrategyList';
+import ExperimentList from './pages/ExperimentList';
+import ApprovalList from './pages/ApprovalList';
+import UserList from './pages/UserList';
+import AppList from './pages/AppList';
+import NotFound from './pages/NotFound';
+import { useAuthStore } from './stores/auth';
+
+function PrivateRoute({ children }) {
+  const { token } = useAuthStore();
+  return token ? children : <Navigate to="/login" />;
+}
+
+function App() {
+  return (
+    <ConfigProvider locale={zhCN}>
+      <Router>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route
+            path="/"
+            element={
+              <PrivateRoute>
+                <MainLayout />
+              </PrivateRoute>
+            }
+          >
+            <Route index element={<Dashboard />} />
+            <Route path="projects" element={<ProjectList />} />
+            <Route path="projects/:id" element={<ProjectDetail />} />
+            <Route path="projects/:projectId/config-groups" element={<ConfigGroupList />} />
+            <Route path="config-groups/:groupId/config-items" element={<ConfigItemList />} />
+            <Route path="projects/:projectId/release-strategies" element={<ReleaseStrategyList />} />
+            <Route path="projects/:projectId/experiments" element={<ExperimentList />} />
+            <Route path="projects/:projectId/apps" element={<AppList />} />
+            <Route path="approvals" element={<ApprovalList />} />
+            <Route path="users" element={<UserList />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </Router>
+    </ConfigProvider>
+  );
+}
+
+export default App;
