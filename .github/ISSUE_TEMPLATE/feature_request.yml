@@ -1,0 +1,24 @@
+name: "Feature Request"
+description: "提出新功能或能力改进"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    attributes:
+      label: 场景与问题
+      description: 描述当前工作流中的限制。
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 期望能力
+      description: 描述期望的 API、SDK 或管理端交互。
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 备选方案
+  - type: textarea
+    attributes:
+      label: 影响范围
+      description: 是否涉及数据库、权限、隐私、部署或客户端兼容性。

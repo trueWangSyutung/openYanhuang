@@ -1,0 +1,44 @@
+name: "Bug Report"
+description: "报告可复现的功能或部署问题"
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    attributes:
+      label: 问题描述
+      description: 请清晰描述问题，并附脱敏日志。
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 复现步骤
+      value: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: 部署方式
+      options:
+        - Docker Compose
+        - Kubernetes
+        - 宝塔面板
+        - 本地源码
+        - 其他
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: 版本
+      description: Git tag、commit SHA 或二进制版本号。
+  - type: textarea
+    attributes:
+      label: 请求 ID / 额外上下文
+      description: 请提供 X-Request-ID，切勿粘贴真实密码、Token 或数据库连接串。
