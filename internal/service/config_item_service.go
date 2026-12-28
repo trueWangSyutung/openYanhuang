@@ -27,6 +27,8 @@ type ConfigItemService interface {
 	Search(projectID uuid.UUID, keyword string, page, pageSize int) ([]model.ConfigItem, int64, error)
 	GetVersions(configItemID uuid.UUID, page, pageSize int) ([]model.ConfigVersion, int64, error)
 	Rollback(configItemID uuid.UUID, versionID uuid.UUID, userID uuid.UUID) (*model.ConfigItem, error)
+	Publish(configItemID uuid.UUID, userID uuid.UUID) (*model.ConfigItem, error)
+	Archive(configItemID uuid.UUID, userID uuid.UUID) (*model.ConfigItem, error)
 }
 
 type configItemService struct {
@@ -283,6 +285,67 @@ func (s *configItemService) Rollback(configItemID uuid.UUID, versionID uuid.UUID
 	item.Status = "pending_review"
 	latestVersion, _ := s.repo.ConfigVersion.GetVersionNumber(item.ID)
 	notifyConfigMutation(s.repo, s.cache, s.hub, item.ProjectID, item.GroupID, item.Key, latestVersion)
+	return item, nil
+}
+
+func (s *configItemService) Publish(configItemID uuid.UUID, userID uuid.UUID) (*model.ConfigItem, error) {
+	item, err := s.repo.ConfigItem.GetByID(configItemID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if item.Status == "pending_review" {
+		return nil, fmt.Errorf("%w: config item is pending review", ErrInvalidStatus)
+	}
+	if err := validateConfigValue(item.ValueType, item.DefaultValue, map[string]interface{}(item.Constraints)); err != nil {
+		return nil, err
+	}
+	nextVersion, err := s.repo.ConfigVersion.GetVersionNumber(item.ID)
+	if err != nil {
+		return nil, err
+	}
+	err = s.repo.Transaction(func(tx *gorm.DB) error {
+		txRepo := repository.New(tx)
+		if err := txRepo.ConfigVersion.Create(&model.ConfigVersion{
+			ConfigItemID:  item.ID,
+			VersionNumber: nextVersion + 1,
+			Value:         item.DefaultValue,
+			ChangeType:    "release",
+			ChangeDiff:    model.JSON{"status": "published", "previous_status": item.Status},
+			PublishedBy:   userID,
+			PublishedAt:   time.Now(),
+		}); err != nil {
+			return err
+		}
+		return txRepo.ConfigItem.UpdateFields(item.ID, map[string]interface{}{"status": "published"})
+	})
+	if err != nil {
+		return nil, err
+	}
+	item.Status = "published"
+	notifyConfigMutation(s.repo, s.cache, s.hub, item.ProjectID, item.GroupID, item.Key, nextVersion+1)
+	return item, nil
+}
+
+func (s *configItemService) Archive(configItemID uuid.UUID, userID uuid.UUID) (*model.ConfigItem, error) {
+	item, err := s.repo.ConfigItem.GetByID(configItemID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if item.Status == "pending_review" {
+		return nil, fmt.Errorf("%w: config item is pending review", ErrInvalidStatus)
+	}
+	versionNumber, _ := s.repo.ConfigVersion.GetVersionNumber(item.ID)
+	if err := s.repo.ConfigItem.UpdateFields(item.ID, map[string]interface{}{"status": "archived"}); err != nil {
+		return nil, err
+	}
+	item.Status = "archived"
+	notifyConfigMutation(s.repo, s.cache, s.hub, item.ProjectID, item.GroupID, item.Key, versionNumber)
 	return item, nil
 }
 

@@ -1,5 +1,6 @@
 package com.yanhuang.sdk;
 
+import com.yanhuang.sdk.model.DeviceProfile;
 import okhttp3.HttpUrl;
 
 public final class YanHuangConfiguration {
@@ -86,18 +87,30 @@ public final class YanHuangConfiguration {
     }
 
     public String configUrl() {
-        return buildConfigUrl(groupCode);
+        return buildConfigUrl(groupCode, deviceProfile);
+    }
+
+    public String configUrl(DeviceProfile deviceProfile) {
+        return buildConfigUrl(groupCode, deviceProfile);
     }
 
     public String configUrl(String groupCode) {
-        return buildConfigUrl(groupCode);
+        return buildConfigUrl(groupCode, deviceProfile);
+    }
+
+    public String configUrl(String groupCode, DeviceProfile deviceProfile) {
+        return buildConfigUrl(groupCode, deviceProfile);
     }
 
     String projectConfigUrl() {
-        return buildConfigUrl(null);
+        return buildConfigUrl(null, deviceProfile);
     }
 
-    private String buildConfigUrl(String groupCode) {
+    String projectConfigUrl(DeviceProfile deviceProfile) {
+        return buildConfigUrl(null, deviceProfile);
+    }
+
+    private String buildConfigUrl(String groupCode, DeviceProfile profile) {
         HttpUrl.Builder url = baseHttpUrl().newBuilder();
         appendBasePath(url);
         url.addPathSegment("configs");
@@ -108,12 +121,38 @@ public final class YanHuangConfiguration {
         }
         url.addQueryParameter("app_key", appKey);
         url.addQueryParameter("package_name", packageName);
-        url.addQueryParameter("device_id", deviceProfile.getDeviceId());
-        addQueryParameter(url, "device_brand", deviceProfile.getBrand());
-        addQueryParameter(url, "device_model", deviceProfile.getModel());
-        addQueryParameter(url, "device_os", deviceProfile.getOs());
-        addQueryParameter(url, "device_os_version", deviceProfile.getOsVersion());
-        addQueryParameter(url, "app_version", deviceProfile.getAppVersion());
+        url.addQueryParameter("device_id", profile.getDeviceId());
+        addQueryParameter(url, "device_brand", profile.getBrand());
+        addQueryParameter(url, "device_model", profile.getModel());
+        addQueryParameter(url, "device_os", profile.getOs());
+        addQueryParameter(url, "device_os_version", profile.getOsVersion());
+        addQueryParameter(url, "app_version", profile.getAppVersion());
+        return url.build().toString();
+    }
+
+    public String experimentMetricUrl(String experimentId) throws YanHuangException {
+        if (experimentId == null || experimentId.trim().isEmpty()) {
+            throw YanHuangException.invalidConfiguration("experimentId is required");
+        }
+        HttpUrl.Builder url = baseHttpUrl().newBuilder();
+        appendBasePath(url);
+        url.addPathSegment("metrics");
+        url.addPathSegment("experiments");
+        url.addPathSegment(experimentId.trim());
+        url.addPathSegment("reports");
+        return url.build().toString();
+    }
+
+    public String deviceUrl(String action) throws YanHuangException {
+        if (action == null || action.trim().isEmpty()) {
+            throw YanHuangException.invalidConfiguration("action is required");
+        }
+        HttpUrl.Builder url = baseHttpUrl().newBuilder();
+        appendBasePath(url);
+        url.addPathSegment("device");
+        url.addPathSegment(projectId);
+        url.addPathSegment(environment);
+        url.addPathSegment(action.trim());
         return url.build().toString();
     }
 

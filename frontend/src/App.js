@@ -14,6 +14,11 @@ import ExperimentList from './pages/ExperimentList';
 import ApprovalList from './pages/ApprovalList';
 import UserList from './pages/UserList';
 import AppList from './pages/AppList';
+import DeviceList from './pages/DeviceList';
+import EnvironmentList from './pages/EnvironmentList';
+import IPGroupList from './pages/IPGroupList';
+import PlatformSettings from './pages/PlatformSettings';
+import ExperimentMetricsDashboard from './pages/ExperimentMetricsDashboard';
 import NotFound from './pages/NotFound';
 import { useAuthStore } from './stores/auth';
 
@@ -44,6 +49,11 @@ function App() {
             <Route path="projects/:projectId/release-strategies" element={<ReleaseStrategyList />} />
             <Route path="projects/:projectId/experiments" element={<ExperimentList />} />
             <Route path="projects/:projectId/apps" element={<AppList />} />
+            <Route path="devices" element={<DeviceList />} />
+            <Route path="environments" element={<EnvironmentList />} />
+            <Route path="ip-groups" element={<IPGroupList />} />
+            <Route path="platform-settings" element={<PlatformSettings />} />
+            <Route path="experiments/:id/metrics" element={<ExperimentMetricsDashboard />} />
             <Route path="approvals" element={<ApprovalList />} />
             <Route path="users" element={<UserList />} />
             <Route path="*" element={<NotFound />} />

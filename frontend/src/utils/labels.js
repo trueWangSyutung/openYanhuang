@@ -102,6 +102,16 @@ export const APP_STATUS_LABELS = {
   disabled: '禁用',
 };
 
+export const DEVICE_STATUS_LABELS = {
+  registered: '已注册',
+  disabled: '已禁用',
+};
+
+export const DEVICE_STATUS_COLORS = {
+  registered: 'green',
+  disabled: 'red',
+};
+
 export const USER_STATUS_LABELS = {
   active: '启用',
   disabled: '禁用',

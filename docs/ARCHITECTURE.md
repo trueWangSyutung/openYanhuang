@@ -1,0 +1,72 @@
+# 炎黄工程结构
+
+## 后端
+
+```text
+cmd/server                 进程入口、配置校验、依赖装配与 HTTP 生命周期
+internal/config            环境变量、YAML 与默认值
+internal/model             按领域拆分的 GORM 模型与分区迁移语句
+internal/repository        按领域拆分的数据访问层，不处理业务规则
+internal/service           按领域拆分的业务逻辑、权限与后台维护任务
+internal/handler           Gin HTTP/WebSocket 处理器与请求校验
+internal/middleware        请求 ID、认证、审计、限流、项目归属和跨域
+internal/realtime          WebSocket Hub 与 Redis Pub/Sub
+internal/observability     Prometheus 与 OpenTelemetry
+internal/crypto            AES-GCM Secret 加密
+tests                      项目结构与跨模块回归测试
+```
+
+服务装配集中在 `internal/service/service.go` 和 `cmd/server/main.go`。领域包保持 Go package 内文件职责拆分，避免把全部模型、仓储或业务逻辑堆放在单文件中。
+
+## 前端
+
+```text
+frontend/src/api
+├── client.js              Axios 实例与认证拦截器
+├── auth.js                登录、2FA
+├── project.js             项目
+├── config.js              配置组合、配置项、放量策略
+├── experiment.js          AB 实验与指标看板
+├── approval.js            审批、审批规则、通知渠道
+├── app.js                 应用与 App Key
+├── user.js                用户与角色
+├── device.js              设备与埋点
+├── environment.js         环境与同步
+├── ip.js                  IP 地址组
+├── stats.js               概览与审计
+└── index.js               聚合导出
+```
+
+页面位于 `frontend/src/pages`，布局和公共能力分别位于 `layouts`、`stores`、`utils`。
+
+## iOS SDK
+
+```text
+sdk/ios/Sources/YanHuangSDK
+├── Core                   Client、Configuration、Error
+├── Models                 配置、分组、设备模型
+├── Telemetry              KV 埋点与实验指标模型
+├── Realtime               WebSocket 配置更新订阅
+└── Privacy                授权状态与 UIKit 授权弹窗
+```
+
+## Android SDK
+
+```text
+sdk/android/src/main/java/com/yanhuang/sdk
+├── YanHuangClient.java       同步、异步与 WebSocket 公共入口
+├── YanHuangConfiguration.java URL、项目、App Key 与超时配置
+├── YanHuangException.java    统一受检异常
+├── ConfigUpdateSubscription.java WebSocket 订阅生命周期
+├── model/                    配置、设备、事件、指标 DTO
+└── internal/                 仅供 SDK 使用的工具实现
+```
+
+## 发布产物
+
+GitHub Release 同时包含：
+
+- iOS Swift Package 源码压缩包
+- Android AAR
+- SHA256 校验文件
+- 后端/前端 Docker 镜像构建上下文（仓库 Source code zip/tar.gz 自动附加）

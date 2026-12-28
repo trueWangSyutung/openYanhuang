@@ -1,5 +1,7 @@
 # 炎黄云配置平台 - 宝塔面板部署指南
 
+> 设备注册、心跳、KV 埋点上报、10 MiB 事件值限制、按日分区与保留策略见 [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md) 与 [docs/API.md](../../docs/API.md)。
+
 ## 环境要求
 
 | 软件 | 版本要求 | 说明 |
@@ -78,11 +80,12 @@ GRANT ALL PRIVILEGES ON DATABASE yanhuang TO yanhuang;
 #### 3.1 创建配置文件
 
 ```bash
-mkdir -p /etc/yanhuang
+mkdir -p /etc/yanhuang /var/lib/yanhuang
 cat > /etc/yanhuang/config.yaml << 'EOF'
 server:
   port: 8080
   mode: release
+  max_body_size_mb: 20
 
 database:
   dsn: "host=127.0.0.1 user=yanhuang password=your_password_here dbname=yanhuang port=5432 sslmode=disable TimeZone=Asia/Shanghai"
@@ -95,7 +98,33 @@ redis:
 jwt:
   secret: "请替换为随机生成的密钥（至少32位）"
   expiration: 24
+
+security:
+  encryption_key: "请用 openssl rand -base64 32 生成"
+
+geoip:
+  database_path: "/var/lib/yanhuang/geoip.mmdb"
+  cache_ttl: 300
+
+observability:
+  prometheus_enabled: true
+  otel_endpoint: ""
+  otel_service_name: "yanhuang-api"
+
+telemetry:
+  online_threshold_minutes: 5
+  touch_throttle_seconds: 60
+  event_retention_days: 90
+  max_event_value_bytes: 10485760
+  max_events_per_batch: 100
+  max_properties_per_event: 100
 EOF
+```
+
+```bash
+chmod 600 /etc/yanhuang/config.yaml
+mkdir -p /var/lib/yanhuang
+# 将已下载的 MaxMind GeoLite2/GeoIP2 数据库放到：/var/lib/yanhuang/geoip.mmdb
 ```
 
 #### 3.2 生成JWT密钥

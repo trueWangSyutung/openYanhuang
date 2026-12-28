@@ -8,6 +8,16 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import com.yanhuang.sdk.model.ConfigSnapshot;
+import com.yanhuang.sdk.model.ConfigUpdatedEvent;
+import com.yanhuang.sdk.model.ConfigValue;
+import com.yanhuang.sdk.model.DeviceProfile;
+import com.yanhuang.sdk.model.DeviceResponse;
+import com.yanhuang.sdk.model.EventReportResult;
+import com.yanhuang.sdk.model.ExperimentMetricInput;
+import com.yanhuang.sdk.model.ExperimentMetricResult;
+import com.yanhuang.sdk.model.GroupConfigSnapshot;
+import com.yanhuang.sdk.model.TrackEvent;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -26,6 +36,7 @@ import org.junit.Test;
 public class YanHuangClientTest {
     private MockWebServer server;
     private String baseUrl;
+    private volatile String liveDeviceId = "live-1";
 
     @Before
     public void setUp() throws Exception {
@@ -60,6 +71,12 @@ public class YanHuangClientTest {
             builder.groupCode(groupCode);
         }
         return builder.build();
+    }
+
+    private YanHuangClient clientFor(YanHuangConfiguration config) {
+        YanHuangClient client = new YanHuangClient(config);
+        client.setPrivacy(true, "test-privacy-2026-12", config.getDeviceProfile());
+        return client;
     }
 
     private static MockResponse jsonResponse(int status, String body) {
@@ -185,7 +202,7 @@ public class YanHuangClientTest {
             + "\"version\":3"
             + "}"
             + "}"));
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
 
         ConfigSnapshot snapshot = client.fetchConfig();
         assertEquals(3, snapshot.getVersion());
@@ -210,7 +227,7 @@ public class YanHuangClientTest {
             + "\"code\":0,"
             + "\"data\":{\"configs\":{\"app_title\":{\"type\":\"string\",\"value\":\"Project\"}},\"version\":1}"
             + "}"));
-        YanHuangClient client = new YanHuangClient(configuration("homepage_recommend"));
+        YanHuangClient client = clientFor(configuration("homepage_recommend"));
 
         ConfigSnapshot snapshot = client.fetchConfig();
         assertEquals("Project", snapshot.getString("app_title"));
@@ -229,7 +246,7 @@ public class YanHuangClientTest {
             + "\"version\":2"
             + "}"
             + "}"));
-        YanHuangClient client = new YanHuangClient(configuration("homepage_recommend"));
+        YanHuangClient client = clientFor(configuration("homepage_recommend"));
 
         GroupConfigSnapshot snapshot = client.fetchGroupConfig();
         assertEquals("homepage_recommend", snapshot.getGroupCode());
@@ -248,7 +265,7 @@ public class YanHuangClientTest {
 
     @Test
     public void fetchGroupConfigRequiresGroupCode() throws Exception {
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         YanHuangException error = assertThrows(YanHuangException.class, client::fetchGroupConfig);
         assertEquals(YanHuangException.Kind.INVALID_CONFIGURATION, error.getKind());
         assertEquals(0, server.getRequestCount());
@@ -260,7 +277,7 @@ public class YanHuangClientTest {
             + "\"code\":0,"
             + "\"data\":{\"configs\":{\"theme\":{\"type\":\"string\",\"value\":\"dark\"}},\"version\":7}"
             + "}"));
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<ConfigSnapshot> result = new AtomicReference<>();
         AtomicReference<YanHuangException> error = new AtomicReference<>();
@@ -288,7 +305,7 @@ public class YanHuangClientTest {
 
     @Test
     public void fetchGroupConfigAsyncRequiresGroupCode() throws Exception {
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<YanHuangException> error = new AtomicReference<>();
 
@@ -314,7 +331,7 @@ public class YanHuangClientTest {
     @Test
     public void fetchConfigHttpError() throws Exception {
         server.enqueue(jsonResponse(401, "{\"error\":\"invalid app_key or package_name\"}"));
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         YanHuangException error = assertThrows(YanHuangException.class, client::fetchConfig);
         assertEquals(YanHuangException.Kind.HTTP_STATUS, error.getKind());
         assertEquals(Integer.valueOf(401), error.getStatusCode());
@@ -324,7 +341,7 @@ public class YanHuangClientTest {
     @Test
     public void fetchConfigApiErrorWithNonZeroCode() throws Exception {
         server.enqueue(jsonResponse(200, "{\"code\":1001,\"error\":\"boom\"}"));
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         YanHuangException error = assertThrows(YanHuangException.class, client::fetchConfig);
         assertEquals(YanHuangException.Kind.API_ERROR, error.getKind());
         assertEquals(Integer.valueOf(1001), error.getApiCode());
@@ -334,7 +351,7 @@ public class YanHuangClientTest {
     @Test
     public void fetchConfigDecodingError() throws Exception {
         server.enqueue(jsonResponse(200, "not-json"));
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         YanHuangException error = assertThrows(YanHuangException.class, client::fetchConfig);
         assertEquals(YanHuangException.Kind.DECODING, error.getKind());
     }
@@ -351,7 +368,7 @@ public class YanHuangClientTest {
             "com.example.demo",
             DeviceProfile.builder("device-1").build()
         ).timeoutMillis(2000).build();
-        YanHuangClient client = new YanHuangClient(config);
+        YanHuangClient client = clientFor(config);
         YanHuangException error = assertThrows(YanHuangException.class, client::fetchConfig);
         assertEquals(YanHuangException.Kind.TRANSPORT, error.getKind());
     }
@@ -387,6 +404,202 @@ public class YanHuangClientTest {
     }
 
     @Test
+    public void sdkOperationsRequirePrivacyAgreement() throws Exception {
+        YanHuangClient client = new YanHuangClient(configuration(null));
+        assertFalse(client.isPrivacyAgreed());
+        YanHuangException error = assertThrows(YanHuangException.class, client::fetchConfig);
+        assertEquals(YanHuangException.Kind.PRIVACY_NOT_AGREED, error.getKind());
+        assertEquals(0, server.getRequestCount());
+
+        client.setPrivacy(true, "privacy-2026-12", configuration(null).getDeviceProfile());
+        assertTrue(client.isPrivacyAgreed());
+        assertEquals("privacy-2026-12", client.getPrivacyPolicyVersion());
+
+        client.setPrivacy(false);
+        assertFalse(client.isPrivacyAgreed());
+        assertNull(client.getPrivacyPolicyVersion());
+    }
+
+    @Test
+    public void privacyDeviceProfileIsFetchedForEveryRequest() throws Exception {
+        server.enqueue(jsonResponse(200, "{\"code\":0,\"data\":{\"configs\":{},\"version\":1}}"));
+        server.enqueue(jsonResponse(200, "{\"code\":0,\"data\":{\"configs\":{},\"version\":1}}"));
+
+        YanHuangClient client = new YanHuangClient(configuration(null));
+        client.setPrivacy(true, "2026-12", () -> DeviceProfile.builder(liveDeviceId).build());
+
+        liveDeviceId = "live-1";
+        client.fetchConfig();
+        assertEquals("live-1", server.takeRequest().getRequestUrl().queryParameter("device_id"));
+
+        liveDeviceId = "live-2";
+        client.fetchConfig();
+        assertEquals("live-2", server.takeRequest().getRequestUrl().queryParameter("device_id"));
+    }
+
+    @Test
+    public void deviceUrlUsesProjectAndEnvironment() throws Exception {
+        assertEquals(
+            "/api/v1/device/proj_123/production/register",
+            HttpUrl.parse(configuration(null).deviceUrl("register")).encodedPath()
+        );
+    }
+
+    @Test
+    public void registerDeviceSuccess() throws Exception {
+        server.enqueue(jsonResponse(200, "{"
+            + "\"code\":0,"
+            + "\"data\":{"
+            + "\"id\":\"device-uuid\","
+            + "\"project_id\":\"proj_123\","
+            + "\"environment\":\"production\","
+            + "\"device_id\":\"device-1\","
+            + "\"app_id\":\"app-uuid\","
+            + "\"brand\":\"Google\","
+            + "\"model\":\"Pixel 8\","
+            + "\"os\":\"Android\","
+            + "\"os_version\":\"15\","
+            + "\"app_version\":\"2.0.0\","
+            + "\"status\":\"registered\","
+            + "\"consent_granted\":true,"
+            + "\"first_seen_at\":\"2026-01-01T00:00:00Z\","
+            + "\"last_seen_at\":\"2026-01-01T00:01:00Z\","
+            + "\"event_count\":2,"
+            + "\"online\":true"
+            + "}}"));
+        YanHuangClient client = clientFor(configuration(null));
+
+        DeviceResponse device = client.registerDevice(true);
+        assertEquals("device-uuid", device.getId());
+        assertEquals("device-1", device.getDeviceId());
+        assertEquals("registered", device.getStatus());
+        assertTrue(device.isConsentGranted());
+        assertTrue(device.isOnline());
+        assertEquals(2L, device.getEventCount());
+
+        RecordedRequest request = server.takeRequest();
+        assertEquals("POST", request.getMethod());
+        assertEquals("/api/v1/device/proj_123/production/register", request.getPath().split("\\?")[0]);
+        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        assertEquals("ak_demo", body.getString("app_key"));
+        assertEquals("device-1", body.getString("device_id"));
+        assertTrue(body.getBoolean("consent"));
+    }
+
+    @Test
+    public void reportEventsSuccessAndRequestPayload() throws Exception {
+        server.enqueue(jsonResponse(200, "{\"code\":0,\"data\":{\"accepted\":1,\"duplicate\":0}}"));
+        YanHuangClient client = clientFor(configuration(null));
+        TrackEvent event = TrackEvent.builder("checkout.completed")
+            .eventId("event-1")
+            .eventTimeMillis(0L)
+            .property("count", 3)
+            .property("items", java.util.Arrays.asList("apple", "orange"))
+            .build();
+
+        EventReportResult result = client.reportEvents(java.util.Collections.singletonList(event));
+        assertEquals(1, result.getAccepted());
+        assertEquals(0, result.getDuplicate());
+
+        RecordedRequest request = server.takeRequest();
+        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        assertEquals("device-1", body.getString("device_id"));
+        JSONObject first = body.getJSONArray("events").getJSONObject(0);
+        assertEquals("event-1", first.getString("event_id"));
+        assertEquals("checkout.completed", first.getString("event_name"));
+        assertEquals("1970-01-01T00:00:00.000Z", first.getString("event_time"));
+        assertEquals(3, first.getJSONObject("properties").getInt("count"));
+        assertEquals(2, first.getJSONObject("properties").getJSONArray("items").length());
+    }
+
+    @Test
+    public void reportEventsRejectsOversizedValue() throws Exception {
+        YanHuangClient client = clientFor(configuration(null));
+        TrackEvent event = TrackEvent.builder("large.event")
+            .property("payload", repeat('x', 10_485_761))
+            .build();
+        YanHuangException error = assertThrows(YanHuangException.class,
+            () -> client.reportEvents(java.util.Collections.singletonList(event)));
+        assertEquals(YanHuangException.Kind.EVENT_VALUE_TOO_LARGE, error.getKind());
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test
+    public void reportEventsRejectsEmptyBatch() throws Exception {
+        YanHuangClient client = clientFor(configuration(null));
+        YanHuangException error = assertThrows(YanHuangException.class,
+            () -> client.reportEvents(java.util.Collections.emptyList()));
+        assertEquals(YanHuangException.Kind.INVALID_EVENT, error.getKind());
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test
+    public void reportEventsAsyncSuccess() throws Exception {
+        server.enqueue(jsonResponse(200, "{\"code\":0,\"data\":{\"accepted\":1,\"duplicate\":0}}"));
+        YanHuangClient client = clientFor(configuration(null));
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<EventReportResult> result = new AtomicReference<>();
+        AtomicReference<YanHuangException> error = new AtomicReference<>();
+
+        client.reportEvents(
+            java.util.Collections.singletonList(TrackEvent.builder("app.open").build()),
+            new YanHuangClient.Callback<EventReportResult>() {
+                @Override
+                public void onSuccess(EventReportResult value) {
+                    result.set(value);
+                    latch.countDown();
+                }
+
+                @Override
+                public void onError(YanHuangException exception) {
+                    error.set(exception);
+                    latch.countDown();
+                }
+            }
+        );
+
+        assertTrue(latch.await(5, TimeUnit.SECONDS));
+        assertNull(error.get());
+        assertNotNull(result.get());
+        assertEquals(1, result.get().getAccepted());
+    }
+
+    @Test
+    public void reportExperimentMetricSuccess() throws Exception {
+        server.enqueue(jsonResponse(200, "{"
+            + "\"code\":0,"
+            + "\"data\":{"
+            + "\"id\":\"row-uuid\","
+            + "\"report_id\":\"report-1\","
+            + "\"project_id\":\"proj_123\","
+            + "\"experiment_id\":\"exp_1\","
+            + "\"variant_id\":\"variant-1\","
+            + "\"metric_name\":\"conversion\","
+            + "\"value\":1,"
+            + "\"count\":1,"
+            + "\"reported_at\":\"2026-01-01T00:00:00Z\","
+            + "\"ingested_at\":\"2026-01-01T00:00:01Z\""
+            + "}}"));
+        YanHuangClient client = clientFor(configuration(null));
+
+        ExperimentMetricResult result = client.reportExperimentMetric(
+            ExperimentMetricInput.builder("exp_1", "variant-1", "conversion", 1D)
+                .reportId("report-1")
+                .build()
+        );
+        assertEquals("report-1", result.getReportId());
+        assertEquals("conversion", result.getMetricName());
+
+        RecordedRequest request = server.takeRequest();
+        assertEquals("POST", request.getMethod());
+        assertEquals("/api/v1/metrics/experiments/exp_1/reports", request.getPath().split("\\?")[0]);
+        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        assertEquals("proj_123", body.getString("project_id"));
+        assertEquals("device-1", body.getString("device_id"));
+        assertEquals("variant-1", body.getString("variant_id"));
+    }
+
+    @Test
     public void webSocketReceivesConfigUpdatedEvent() throws Exception {
         server.enqueue(new MockResponse().withWebSocketUpgrade(new WebSocketListener() {
             @Override
@@ -401,7 +614,7 @@ public class YanHuangClientTest {
                     + "}");
             }
         }));
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<ConfigUpdatedEvent> eventRef = new AtomicReference<>();
         AtomicReference<YanHuangException> errorRef = new AtomicReference<>();
@@ -447,7 +660,7 @@ public class YanHuangClientTest {
                 webSocket.send("not-json");
             }
         }));
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<YanHuangException> errorRef = new AtomicReference<>();
 
@@ -475,11 +688,19 @@ public class YanHuangClientTest {
 
     @Test
     public void webSocketBlankTokenRejected() throws Exception {
-        YanHuangClient client = new YanHuangClient(configuration(null));
+        YanHuangClient client = clientFor(configuration(null));
         YanHuangException error = assertThrows(
             YanHuangException.class,
             () -> client.observeConfigUpdates("  ", event -> fail("unexpected event"))
         );
         assertEquals(YanHuangException.Kind.INVALID_CONFIGURATION, error.getKind());
+    }
+
+    private static String repeat(char value, int count) {
+        StringBuilder builder = new StringBuilder(count);
+        for (int i = 0; i < count; i++) {
+            builder.append(value);
+        }
+        return builder.toString();
     }
 }

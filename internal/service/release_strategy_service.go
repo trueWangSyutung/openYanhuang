@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"net"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,6 +50,35 @@ func NewReleaseStrategyService(repo *repository.Repository, c *cache.Cache, hub 
 	return &releaseStrategyService{repo: repo, cache: c, hub: hub}
 }
 
+func (s *releaseStrategyService) validateIPConditions(projectID uuid.UUID, conditions []model.StrategyCondition, whitelists []model.Whitelist) error {
+	for _, condition := range conditions {
+		if condition.Dimension == "ip_group" {
+			for _, code := range condition.Values {
+				if _, err := s.repo.IPGroup.GetByCode(projectID, code); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for _, whitelist := range whitelists {
+		switch whitelist.Type {
+		case "ip_cidr":
+			for _, value := range whitelist.Values {
+				if _, _, err := net.ParseCIDR(normalizeCIDR(value)); err != nil {
+					return fmt.Errorf("%w: invalid CIDR %q", ErrInvalidParam, value)
+				}
+			}
+		case "ip_group":
+			for _, code := range whitelist.Values {
+				if _, err := s.repo.IPGroup.GetByCode(projectID, code); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func validateRollout(percentage int) error {
 	if percentage < 0 || percentage > 100 {
 		return fmt.Errorf("%w: rollout_percentage must be between 0 and 100", ErrInvalidParam)
@@ -68,6 +98,9 @@ func (s *releaseStrategyService) Create(strategy *model.ReleaseStrategy) (*model
 		return nil, fmt.Errorf("%w: config group does not belong to project", ErrInvalidParam)
 	}
 	if err := validateRollout(strategy.RolloutPercentage); err != nil {
+		return nil, err
+	}
+	if err := s.validateIPConditions(strategy.ProjectID, strategy.Conditions, strategy.Whitelists); err != nil {
 		return nil, err
 	}
 	if strategy.HashSalt == "" {
@@ -111,6 +144,9 @@ func (s *releaseStrategyService) Update(id uuid.UUID, input *ReleaseStrategyUpda
 		return nil, fmt.Errorf("%w: config group does not belong to project", ErrInvalidParam)
 	}
 	if err := validateRollout(input.RolloutPercentage); err != nil {
+		return nil, err
+	}
+	if err := s.validateIPConditions(existing.ProjectID, input.Conditions, input.Whitelists); err != nil {
 		return nil, err
 	}
 

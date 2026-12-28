@@ -7,6 +7,10 @@ import {
   Avatar,
   Dropdown,
   Space,
+  Input,
+  Modal,
+  Typography,
+  message,
 } from 'antd';
 import {
   DashboardOutlined,
@@ -14,11 +18,17 @@ import {
   AuditOutlined,
   UserOutlined,
   LogoutOutlined,
+  MobileOutlined,
+  EnvironmentOutlined,
+  GlobalOutlined,
+  ControlOutlined,
+  SafetyCertificateOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '../stores/auth';
-import { authApi } from '../api/api';
+import { authApi, twoFactorApi } from '../api/api';
+import { getErrorMessage } from '../utils/labels';
 import { hasPermission } from '../utils/permissions';
 
 const { Header, Sider, Content } = Layout;
@@ -36,6 +46,30 @@ const menuItems = [
     requires: ['project', 'read'],
   },
   {
+    key: '/devices',
+    icon: <MobileOutlined />,
+    label: '设备与埋点',
+    requires: ['device', 'read'],
+  },
+  {
+    key: '/environments',
+    icon: <EnvironmentOutlined />,
+    label: '环境管理',
+    requires: ['environment', 'read'],
+  },
+  {
+    key: '/ip-groups',
+    icon: <GlobalOutlined />,
+    label: 'IP 地址组',
+    requires: ['ip_group', 'read'],
+  },
+  {
+    key: '/platform-settings',
+    icon: <ControlOutlined />,
+    label: '流程与通知',
+    requires: ['approval_rule', 'read'],
+  },
+  {
     key: '/approvals',
     icon: <AuditOutlined />,
     label: '审批中心',
@@ -51,6 +85,10 @@ const menuItems = [
 
 function selectedMenuKey(pathname) {
   if (pathname.startsWith('/projects')) return '/projects';
+  if (pathname.startsWith('/devices')) return '/devices';
+  if (pathname.startsWith('/environments')) return '/environments';
+  if (pathname.startsWith('/ip-groups')) return '/ip-groups';
+  if (pathname.startsWith('/platform-settings')) return '/platform-settings';
   if (pathname.startsWith('/approvals')) return '/approvals';
   if (pathname.startsWith('/users')) return '/users';
   return '/';
@@ -58,6 +96,11 @@ function selectedMenuKey(pathname) {
 
 function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [twoFactorOpen, setTwoFactorOpen] = useState(false);
+  const [twoFactorSetup, setTwoFactorSetup] = useState(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [twoFactorPassword, setTwoFactorPassword] = useState('');
+  const [twoFactorLoading, setTwoFactorLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { user, setUser, logout } = useAuthStore();
@@ -86,11 +129,60 @@ function MainLayout() {
     navigate('/login');
   };
 
+  const openTwoFactor = async () => {
+    setTwoFactorOpen(true);
+    setTwoFactorSetup(null);
+    if (!user?.totp_enabled) {
+      try {
+        const res = await twoFactorApi.setup();
+        setTwoFactorSetup(res.data);
+      } catch (error) {
+        message.error(getErrorMessage(error, '获取两步验证配置失败'));
+      }
+    }
+  };
+
+  const enableTwoFactor = async () => {
+    setTwoFactorLoading(true);
+    try {
+      await twoFactorApi.enable({ code: twoFactorCode });
+      const res = await authApi.getCurrentUser();
+      if (res?.data) setUser(res.data);
+      setTwoFactorOpen(false);
+      message.success('两步验证已启用');
+    } catch (error) {
+      message.error(getErrorMessage(error, '启用两步验证失败'));
+    } finally {
+      setTwoFactorLoading(false);
+    }
+  };
+
+  const disableTwoFactor = async () => {
+    setTwoFactorLoading(true);
+    try {
+      await twoFactorApi.disable({ password: twoFactorPassword });
+      const res = await authApi.getCurrentUser();
+      if (res?.data) setUser(res.data);
+      setTwoFactorOpen(false);
+      message.success('两步验证已关闭');
+    } catch (error) {
+      message.error(getErrorMessage(error, '关闭两步验证失败'));
+    } finally {
+      setTwoFactorLoading(false);
+    }
+  };
+
   const userMenuItems = [
     {
       key: 'profile',
       icon: <UserOutlined />,
       label: '个人信息',
+    },
+    {
+      key: 'two-factor',
+      icon: <SafetyCertificateOutlined />,
+      label: user?.totp_enabled ? '两步验证（已启用）' : '两步验证',
+      onClick: openTwoFactor,
     },
     {
       key: 'logout',
@@ -166,6 +258,39 @@ function MainLayout() {
           <Outlet />
         </Content>
       </Layout>
+      <Modal
+        title="两步验证"
+        open={twoFactorOpen}
+        onCancel={() => setTwoFactorOpen(false)}
+        footer={null}
+      >
+        {user?.totp_enabled ? (
+          <Space direction="vertical" style={{ width: '100%' }}>
+            <Typography.Text>两步验证当前已启用。关闭需要输入当前登录密码。</Typography.Text>
+            <Input.Password
+              placeholder="当前密码"
+              value={twoFactorPassword}
+              onChange={(event) => setTwoFactorPassword(event.target.value)}
+            />
+            <Button danger loading={twoFactorLoading} onClick={disableTwoFactor}>关闭两步验证</Button>
+          </Space>
+        ) : (
+          <Space direction="vertical" style={{ width: '100%' }}>
+            <Typography.Text>在认证器中添加以下密钥，然后输入 6 位验证码启用：</Typography.Text>
+            <Input readOnly value={twoFactorSetup?.secret || ''} />
+            <Typography.Link copyable={{ text: twoFactorSetup?.url || '' }}>{twoFactorSetup?.url}</Typography.Link>
+            <Input
+              placeholder="6 位动态验证码"
+              value={twoFactorCode}
+              maxLength={6}
+              onChange={(event) => setTwoFactorCode(event.target.value)}
+            />
+            <Button type="primary" loading={twoFactorLoading} disabled={!twoFactorCode} onClick={enableTwoFactor}>
+              启用两步验证
+            </Button>
+          </Space>
+        )}
+      </Modal>
     </Layout>
   );
 }

@@ -21,6 +21,12 @@
 11. [WebSocket推送](#11-websocket推送)
 12. [审计日志](#12-审计日志)
 13. [概览统计](#13-概览统计)
+14. [设备注册、存活指标与埋点上报](#14-设备注册存活指标与埋点上报)
+15. [环境实体、发布归档与跨环境同步](#15-环境实体发布归档与跨环境同步)
+16. [IP 地理定向与 IP 地址组](#16-ip-地理定向与-ip-地址组)
+17. [审批规则、超时与通知渠道](#17-审批规则超时与通知渠道)
+18. [实验指标看板与胜出推荐](#18-实验指标看板与胜出推荐)
+19. [安全、可观测性与运维接口](#19-安全可观测性与运维接口)
 
 ---
 
@@ -1581,6 +1587,536 @@ ws.onmessage = function(event) {
 返回数据库与 Redis 健康状态；Redis 未启用时返回 `"redis": "disabled"`。任一启用依赖异常时返回 HTTP 503。
 
 ---
+
+## 14. 设备注册、存活指标与埋点上报
+
+### 14.1 合规性说明
+
+- 设备注册与埋点上报必须由客户端在获得用户明确授权后调用；服务端不依据配置请求自动创建设备记录。
+- `consent=true` 仅表示已记录授权状态。撤销授权后，后端应停止采集新事件，并按数据保留策略删除或匿名化既有数据。
+- 设备 `device_id` 应优先使用可重置的应用内伪匿名标识；服务端不额外存储客户端原始 IP 或 User-Agent。
+- 单个埋点 KV value 默认上限为 10 MiB；批量事件默认上限 100 条，单事件属性默认上限 100 个，可由服务端环境变量调整。
+- `device_events` 按 UTC 日期 RANGE 分区，事件表包含复合索引，支持按设备、事件名和时间范围查询；服务端后台任务会补建分区并按保留期删除过期分区。
+
+### 14.2 注册设备
+
+**POST** `/device/{project_id}/{environment}/register`
+
+**不需要 JWT 认证**（使用 `app_key` 与 `package_name` 校验）
+
+**请求体：**
+
+```json
+{
+  "app_key": "string（必填）",
+  "package_name": "string（必填）",
+  "device_id": "string（必填，最长128字符）",
+  "brand": "string（选填）",
+  "model": "string（选填）",
+  "os": "string（选填）",
+  "os_version": "string（选填）",
+  "app_version": "string（选填）",
+  "consent": true
+}
+```
+
+**成功响应：**
+
+```json
+{
+  "code": 0,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440001",
+    "project_id": "550e8400-e29b-41d4-a716-446655440000",
+    "environment": "production",
+    "device_id": "device_123",
+    "app_id": "550e8400-e29b-41d4-a716-446655440002",
+    "status": "registered",
+    "consent_granted": true,
+    "first_seen_at": "2026-12-28T10:00:00Z",
+    "last_seen_at": "2026-12-28T10:00:00Z",
+    "event_count": 0,
+    "online": true
+  }
+}
+```
+
+**常见错误：**
+
+| HTTP | 说明 |
+| --- | --- |
+| 401 | `app_key` 与 `package_name` 不匹配或应用已禁用 |
+| 403 | `consent=false`，或设备已被管理员禁用 |
+| 400 | 必填字段缺失或字段长度超限 |
+
+### 14.3 设备心跳
+
+**POST** `/device/{project_id}/{environment}/heartbeat`
+
+**请求体：**
+
+```json
+{
+  "app_key": "string（必填）",
+  "package_name": "string（必填）",
+  "device_id": "string（必填）"
+}
+```
+
+服务端更新 `last_seen_at` 与在线状态。未注册设备返回 404 `DEVICE_NOT_REGISTERED`；已禁用、已删除或未授权设备返回 403。
+
+### 14.4 批量上报埋点
+
+**POST** `/device/{project_id}/{environment}/events`
+
+**请求体：**
+
+```json
+{
+  "app_key": "string（必填）",
+  "package_name": "string（必填）",
+  "device_id": "string（必填）",
+  "app_version": "string（选填）",
+  "events": [
+    {
+      "event_id": "event_001（选填，用于幂等去重）",
+      "event_name": "checkout.completed",
+      "event_time": "2026-12-28T10:00:00Z",
+      "properties": {
+        "order_amount": 99.9,
+        "currency": "CNY",
+        "items": ["sku_1", "sku_2"]
+      }
+    }
+  ]
+}
+```
+
+**规则：**
+
+- `event_name` 匹配 `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`。
+- `event_time` 支持 RFC3339/RFC3339Nano；缺失时使用服务端当前时间。
+- `properties` 为 KV 对象；单个 value 序列化后默认不得超过 10 MiB。
+- 单次请求默认不得超过 100 条事件。
+- 重复 `event_id + event_time` 会按幂等方式忽略。
+
+**成功响应：**
+
+```json
+{
+  "code": 0,
+  "data": {
+    "accepted": 1,
+    "duplicate": 0
+  }
+}
+```
+
+**常见错误：**
+
+| HTTP | 说明 |
+| --- | --- |
+| 401 | App Key 与包名校验失败 |
+| 403 | 设备未授权、已禁用或已删除 |
+| 404 | 设备未注册 |
+| 413 | 单个 KV value 超过限制 |
+| 429 | 批量事件数量超过限制 |
+
+### 14.5 设备列表
+
+**GET** `/devices`
+
+**需要认证：** 是（`device:read` 权限）
+
+**查询参数：**
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| project_id | uuid | 必填，项目ID |
+| environment | string | 选填 |
+| app_id | uuid | 选填 |
+| status | string | `registered` 或 `disabled` |
+| device_id | string | 精确匹配 |
+| q | string | 品牌/型号/系统/设备ID模糊搜索 |
+| online | bool | `true` 时仅查询在线设备 |
+| created_from / created_to | RFC3339 | 注册时间范围 |
+| last_seen_from / last_seen_to | RFC3339 | 最后上报时间范围 |
+| page / page_size | int | 分页参数，默认 1/20，最大 100 |
+
+响应中的 `online` 根据 `YANHUANG_TELEMETRY_ONLINE_THRESHOLD_MINUTES` 动态计算。
+
+### 14.6 设备指标
+
+**GET** `/devices/stats`
+
+**需要认证：** 是（`device:read` 权限）
+
+**查询参数：**
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| project_id | uuid | 必填 |
+| environment | string | 选填 |
+
+**成功响应：**
+
+```json
+{
+  "code": 0,
+  "data": {
+    "project_id": "550e8400-e29b-41d4-a716-446655440000",
+    "environment": "production",
+    "total_registered": 1200,
+    "online_devices": 300,
+    "survival_rate": 25.0,
+    "active_1d": 720,
+    "active_7d": 910,
+    "active_30d": 1050,
+    "new_devices_7d": 160,
+    "events_24h": 52300,
+    "online_threshold_minutes": 5,
+    "generated_at": "2026-12-28T10:00:00Z"
+  }
+}
+```
+
+指标口径：
+
+- `survival_rate`：最近 `online_threshold_minutes` 分钟内有心跳/上报的已注册设备数 ÷ 已注册设备总数 × 100。
+- `active_1d` / `active_7d` / `active_30d`：对应窗口内 `last_seen_at` 命中过的已注册设备数。
+- `new_devices_7d`：最近 7 天完成设备注册的数量。
+- `events_24h`：最近 24 小时成功写入的埋点事件数（重复忽略事件不计入）。
+
+### 14.7 设备事件查询
+
+**GET** `/device-events`
+
+**需要认证：** 是（`device_event:read` 权限）
+
+出于隐私最小化，列表响应不包含 KV `payload` 内容，仅返回事件元数据和大小。
+
+**查询参数：**
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| project_id | uuid | 必填 |
+| environment | string | 选填 |
+| device_id | string | 选填 |
+| event_name | string | 选填 |
+| start_time / end_time | RFC3339 | 默认最近 24 小时，最大 30 天 |
+| before_time / before_id | RFC3339/uuid | 游标分页 |
+| limit | int | 默认 50，最大 100 |
+
+**成功响应：**
+
+```json
+{
+  "code": 0,
+  "data": {
+    "items": [
+      {
+        "id": "event-row-uuid",
+        "event_id": "event_001",
+        "project_id": "550e8400-e29b-41d4-a716-446655440000",
+        "environment": "production",
+        "device_id": "device_123",
+        "event_name": "checkout.completed",
+        "event_time": "2026-12-28T10:00:00Z",
+        "payload_bytes": 128,
+        "ingested_at": "2026-12-28T10:00:01Z"
+      }
+    ],
+    "has_more": true,
+    "start_time": "2026-12-27T10:00:00Z",
+    "end_time": "2026-12-28T10:00:00Z"
+  }
+}
+```
+
+### 14.8 管理设备状态
+
+**POST** `/devices/{id}/status`
+
+**需要认证：** 是（`device:update` 权限）
+
+```json
+{ "status": "disabled" }
+```
+
+可选值：`registered`、`disabled`。禁用后设备不能心跳、上报事件或接收新配置记录。
+
+### 14.9 删除设备
+
+**DELETE** `/devices/{id}`
+
+**需要认证：** 是（`device:delete` 权限）
+
+| 查询参数 | 说明 |
+| --- | --- |
+| hard | 可选；`true` 时物理删除设备及全部埋点事件，用于数据删除请求 |
+
+---
+
+## 15. 环境实体、发布归档与跨环境同步
+
+### 15.1 环境 CRUD
+
+权限：`environment:read/create/update/delete`
+
+| 端点 | 方法 | 说明 |
+| --- | --- | --- |
+| `/projects/{project_id}/environments` | GET/POST | 查询/创建项目环境 |
+| `/environments/{environment_id}` | GET/PUT/DELETE | 查询/更新/删除环境 |
+
+```json
+{
+  "code": "production",
+  "name": "生产环境",
+  "description": "面向正式用户",
+  "sort": 100,
+  "is_default": false,
+  "status": "active"
+}
+```
+
+环境删除采用软删除。默认环境禁止删除，避免客户端配置请求丢失必要环境入口。
+
+### 15.2 配置项发布与归档
+
+| 端点 | 方法 | 权限 |
+| --- | --- | --- |
+| `/config-items/{id}/publish` | POST | `config_item:publish` |
+| `/config-items/{id}/archive` | POST | `config_item:archive` |
+
+发布动作会生成 `change_type=release` 的配置版本；归档动作将配置项状态切换为 `archived`，后续配置接口不再下发。
+
+### 15.3 跨环境同步
+
+**POST** `/projects/{project_id}/environments/sync`
+
+权限：`environment:sync`
+
+```json
+{
+  "source_environment": "staging",
+  "target_environment": "production",
+  "config_item_ids": ["可选，仅同步指定配置项"]
+}
+```
+
+同步会复制源环境放量策略关联的配置项默认值、约束和策略到目标环境，并生成审计与通知事件。该操作在单个数据库事务内完成。
+
+## 16. IP 地理定向与 IP 地址组
+
+### 16.1 数据源
+
+服务端通过 MaxMind GeoLite2/GeoIP2 离线 `.mmdb` 文件解析客户端 IP：
+
+```bash
+YANHUANG_GEOIP_DATABASE_PATH=/etc/yanhuang/geoip.mmdb
+YANHUANG_GEOIP_CACHE_TTL=300
+```
+
+数据库文件不提交仓库。文件缺失或解析失败时：
+
+- 仍支持精确 IP、CIDR 和 IP 地址组匹配
+- `ip_country/ip_province/ip_city` 条件不匹配，不会回退到第三方 API
+- 解析结果按 IP 缓存，默认 TTL 300 秒
+
+### 16.2 IP 地址组管理
+
+权限：`ip_group:read/create/update/delete`
+
+| 端点 | 方法 |
+| --- | --- |
+| `/projects/{project_id}/ip-groups` | GET/POST |
+| `/ip-groups/{group_id}` | GET/PUT/DELETE |
+
+```json
+{
+  "code": "office",
+  "name": "办公网",
+  "description": "公司出口 IP",
+  "addresses": [
+    {"cidr": "203.0.113.0/24", "comment": "主出口"},
+    {"cidr": "2001:db8::1", "comment": "IPv6 单地址"}
+  ]
+}
+```
+
+`addresses[].cidr` 支持单 IP、IPv4 CIDR 与 IPv6 CIDR；单 IP 会自动归一化为 `/32` 或 `/128`。
+
+### 16.3 策略条件维度
+
+放量策略和实验定向支持：
+
+| dimension | 匹配值 |
+| --- | --- |
+| `ip_country` | MaxMind ISO Code，如 `CN` |
+| `ip_province` | MaxMind 省/州名称 |
+| `ip_city` | MaxMind 城市名称 |
+| `ip_group` | IP 地址组 code |
+
+白名单新增类型：
+
+- `ip`：精确 IP
+- `ip_cidr`：CIDR 范围
+- `ip_group`：IP 地址组
+
+## 17. 审批规则、超时与通知渠道
+
+### 17.1 审批规则
+
+权限：`approval_rule:read/create/update/delete`
+
+| 端点 | 方法 |
+| --- | --- |
+| `/projects/{project_id}/approval-rules` | GET/POST |
+| `/approval-rules/{rule_id}` | GET/PUT/DELETE |
+
+```json
+{
+  "name": "生产配置双人并行审批",
+  "type": "config_publish",
+  "environment": "production",
+  "priority": "high",
+  "mode": "parallel",
+  "timeout_seconds": 86400,
+  "timeout_action": "auto_reject",
+  "notify_channel_ids": ["channel-uuid"],
+  "steps": [
+    {"order": 1, "role_code": "config_manager", "required": true},
+    {"order": 2, "approver_id": "user-uuid", "required": true}
+  ]
+}
+```
+
+支持：
+
+- `serial`：所有必须节点按顺序审批
+- `parallel`：所有必须节点均审批，不要求固定顺序
+- `any`：任一有效审批人通过后立即完成
+- `auto_approve`、`auto_reject`、`hold`：超时动作
+
+### 17.2 通知渠道
+
+权限：`notification:read/create/update/delete/test`
+
+| 端点 | 方法 |
+| --- | --- |
+| `/projects/{project_id}/notification-channels` | GET/POST |
+| `/notification-channels/{channel_id}` | GET/PUT/DELETE |
+| `/notification-channels/{channel_id}/test` | POST |
+
+支持类型：
+
+| type | 配置示例 |
+| --- | --- |
+| `webhook` | `{"url":"https://...","token":"可选","signing_secret":"可选 HMAC-SHA256"}` |
+| `email` | `{"host":"smtp.example.com","port":587,"username":"...","password":"...","to":"a@..."}` |
+| `dingtalk` | `{"webhook":"https://...","secret":"可选签名密钥"}` |
+| `feishu` | `{"webhook":"https://..."}` |
+| `wecom` | `{"webhook":"https://..."}` |
+
+所有 Secret 使用 AES-GCM 加密写入数据库，API 响应不返回 `config` 明文。编辑时重新提交配置可轮换密钥。
+
+## 18. 实验指标看板与胜出推荐
+
+### 18.1 客户端上报
+
+**POST** `/metrics/experiments/{experiment_id}/reports`
+
+不需要 JWT，使用 App Key + 包名校验。
+
+```json
+{
+  "project_id": "uuid",
+  "app_key": "...",
+  "package_name": "com.example.app",
+  "variant_id": "uuid",
+  "metric_name": "conversion",
+  "value": 1,
+  "count": 1,
+  "report_id": "可选幂等 ID",
+  "reported_at": "2026-12-28T10:00:00Z",
+  "metadata": {}
+}
+```
+
+数据表按 UTC 日分区，`report_id + reported_at` 唯一，适合客户端至少一次投递。
+
+### 18.2 统计看板
+
+**GET** `/experiments/{id}/metrics/dashboard`
+
+权限：`experiment:read`
+
+查询参数：
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| start_time | 7 天前 | RFC3339 |
+| end_time | 当前时间 | RFC3339 |
+| confidence | 0.95 | 显著性置信水平 |
+
+响应包含每个变体的样本量、均值、标准差、相对变化、P 值和胜出推荐。
+
+统计方法：
+
+- 两组均值差异采用 Welch z 近似检验
+- 双侧 P 值通过标准正态分布计算
+- 只有达到置信阈值且方向正确的变体才会被推荐
+- 实验指标定义 `unit` 使用 `decrease`/`lower` 时按“越低越好”选择胜出变体
+
+## 19. 安全、可观测性与运维接口
+
+### 19.1 Prometheus
+
+**GET** `/metrics`（不在 `/api/v1` 下）
+
+默认开启，可通过 `YANHUANG_OBSERVABILITY_PROMETHEUS_ENABLED=false` 关闭。内置指标包括：
+
+- `yanhuang_http_requests_total{method,route,status}`
+- `yanhuang_http_request_duration_seconds`
+- `yanhuang_config_requests_total{project_id,environment}`
+- `yanhuang_device_events_total`
+- `yanhuang_experiment_metric_reports_total`
+- `yanhuang_websocket_clients`
+
+### 19.2 2FA TOTP
+
+用户认证后可调用：
+
+- `POST /me/2fa/setup`：生成 Secret 和 `otpauth://` 注册链接
+- `POST /me/2fa/enable`：输入验证器 6 位码后启用
+- `DELETE /me/2fa`：输入当前登录密码后关闭
+
+启用后登录流程：
+
+1. `POST /auth/login` 返回 `requires_two_factor=true` 和 `challenge_id`
+2. `POST /auth/login/totp` 提交 `challenge_id + code`
+3. 校验成功后返回 JWT
+
+TOTP Secret 使用服务端加密密钥保护，不通过 API 返回。
+
+### 19.3 多租户项目归属校验
+
+除全局管理接口外，项目级资源访问同时要求：
+
+1. 用户拥有全局或对应项目的角色权限
+2. 请求路径/响应对象的 `project_id` 与用户授权项目一致
+
+涉及资源：项目、配置组合、配置项、策略、实验、审批单、应用、环境、IP 地址组、审批规则、通知渠道、设备与埋点事件。
+
+### 19.4 敏感配置加密
+
+必须配置：
+
+```bash
+YANHUANG_SECURITY_ENCRYPTION_KEY='<32 字节密钥的 base64 编码>'
+```
+
+用于加密通知渠道配置、TOTP Secret 与应用 AppSecret。旧明文 AppSecret 在认证流程中保持兼容；创建或轮换密钥后会自动转为密文存储。
 
 ## 附录
 

@@ -34,8 +34,21 @@ spec:
                 secretKeyRef:
                   name: yanhuang-secrets
                   key: jwt-secret
+            - name: YANHUANG_SECURITY_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: yanhuang-secrets
+                  key: encryption-key
             - name: YANHUANG_SERVER_MODE
               value: "release"
+            - name: YANHUANG_GEOIP_DATABASE_PATH
+              value: "/var/lib/yanhuang/geoip.mmdb"
+            - name: YANHUANG_OBSERVABILITY_PROMETHEUS_ENABLED
+              value: "true"
+          volumeMounts:
+            - name: geoip
+              mountPath: /var/lib/yanhuang
+              readOnly: true
           resources:
             requests:
               memory: "128Mi"
@@ -55,6 +68,11 @@ spec:
               port: 8080
             initialDelaySeconds: 5
             periodSeconds: 5
+      volumes:
+        - name: geoip
+          persistentVolumeClaim:
+            claimName: yanhuang-geoip
+            optional: true
 ---
 apiVersion: v1
 kind: Service

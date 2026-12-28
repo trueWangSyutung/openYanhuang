@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased] - 2026-12-28
+## [0.2.0] - 2026-12-28
 
 ### Added
 - 后端单元测试（配置解析、版本比较、策略条件匹配、放量分桶、实验变体/策略/配置值校验、密码强度与哈希、权限中间件、限流/请求体限制/审计动作解析、缓存降级）与项目结构断言测试
@@ -20,6 +20,21 @@ All notable changes to this project will be documented in this file.
 - 请求 ID、结构化 JSON 日志、请求体大小限制、登录 IP 限流
 - 前端 404 页面、权限感知菜单、标签统一本地化、错误消息统一提取
 - 项目管理前端加载态与错误提示改进
+- 设备注册、心跳、KV 埋点批量上报与设备列表/存活率/DAU/WAU/MAU 指标接口
+- PostgreSQL 按 UTC 日期 RANGE 分区的 `device_events` 表、幂等事件写入、后台分区创建与保留期清理
+- 前端“设备与埋点”页面：注册状态、在线状态、存活率、活跃用户量、事件量与事件游标查询
+- iOS/Android SDK 设备注册、心跳、实验指标上报与埋点上报能力，并在 SDK 本地执行隐私授权、10 MiB KV value、批量与事件名校验
+- iOS/Android SDK 隐私授权弹窗、DeviceProfileProvider 和每次请求实时设备档案采集
+- MaxMind 离线 IP 地理服务、IP 地址组、CIDR 白名单及国家/省份/城市策略条件
+- 环境实体 CRUD、独立配置发布/归档接口与跨环境策略同步
+- 审批规则配置、串行/并行/任一节点、超时自动通过/驳回后台任务
+- Webhook、邮件、钉钉、飞书、企业微信通知渠道及发送日志
+- AB 实验指标上报、日分区存储、Welch 显著性近似、P 值/提升率看板与胜出推荐
+- Prometheus `/metrics`、OpenTelemetry Gin 链路追踪与 W3C 传播
+- TOTP 两步验证、AES-GCM 敏感配置加密、Kubernetes 前端 Deployment/Service/Ingress 清单
+- 前端环境管理、IP 地址组、流程与通知配置、实验指标看板、2FA 设置页面
+- 多租户项目归属强制校验：资源详情路由会先验证调用者的项目级角色与 `project_id`
+- 同步更新部署总览、API 协议、环境变量、Nginx 请求体上限与合规性说明
 
 ### Changed
 - 清理仓库中的编译产物与无关文件，补全 `.gitignore`
@@ -36,6 +51,7 @@ All notable changes to this project will be documented in this file.
 - 前端认证状态由 `localStorage` 改为 `sessionStorage`
 - 修复 App 创建后 Secret 展示、审批通过/驳回意见、无意义占位统计等问题
 - Nginx 增加 `/api/v1/ws/` WebSocket 代理配置
+- API 请求体默认上限由 4MB 调整为可配置 20MB，Nginx `client_max_body_size` 调整为 25MB，以支持单个 10MB KV 埋点值
 - 文档移除前端 TypeScript 与不存在目录等过期描述
 
 ### Fixed

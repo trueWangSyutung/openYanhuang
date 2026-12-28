@@ -20,6 +20,8 @@ import {
   DeleteOutlined,
   HistoryOutlined,
   RollbackOutlined,
+  CheckCircleOutlined,
+  InboxOutlined,
 } from '@ant-design/icons';
 import { configItemApi } from '../api/api';
 import {
@@ -143,6 +145,32 @@ function ConfigItemList() {
     });
   };
 
+  const handlePublish = async (record) => {
+    try {
+      await configItemApi.publish(record.id);
+      message.success('配置项已发布');
+      fetchItems();
+    } catch (error) {
+      message.error(getErrorMessage(error, '发布失败'));
+    }
+  };
+
+  const handleArchive = (record) => {
+    Modal.confirm({
+      title: '归档配置项',
+      content: `确认归档 ${record.key} 吗？归档后不再参与配置下发。`,
+      onOk: async () => {
+        try {
+          await configItemApi.archive(record.id);
+          message.success('配置项已归档');
+          fetchItems();
+        } catch (error) {
+          message.error(getErrorMessage(error, '归档失败'));
+        }
+      },
+    });
+  };
+
   const columns = [
     {
       title: '配置键',
@@ -194,6 +222,12 @@ function ConfigItemList() {
           >
             编辑
           </Button>
+          {record.status !== 'pending_review' && record.status !== 'published' && (
+            <Button type="link" icon={<CheckCircleOutlined />} onClick={() => handlePublish(record)}>发布</Button>
+          )}
+          {record.status !== 'pending_review' && record.status !== 'archived' && (
+            <Button type="link" icon={<InboxOutlined />} onClick={() => handleArchive(record)}>归档</Button>
+          )}
           <Button
             type="link"
             danger

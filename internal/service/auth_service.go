@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -8,16 +9,23 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/pquerna/otp"
+	"github.com/pquerna/otp/totp"
+	"github.com/yanhuang/yanhuang/internal/cache"
 	"github.com/yanhuang/yanhuang/internal/config"
+	"github.com/yanhuang/yanhuang/internal/crypto"
 	"github.com/yanhuang/yanhuang/internal/model"
 	"github.com/yanhuang/yanhuang/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
-// AuthService 认证服务接口
 type AuthService interface {
 	Login(username, password string) (*LoginResponse, error)
+	VerifyTOTP(challengeID, code string) (*LoginResponse, error)
+	SetupTOTP(userID uuid.UUID) (*TOTPSetup, error)
+	EnableTOTP(userID uuid.UUID, code string) (*model.User, error)
+	DisableTOTP(userID uuid.UUID, password string) (*model.User, error)
 	Register(username, email, password, fullName string) (*model.User, error)
 	ValidateToken(tokenString string) (*jwt.Token, error)
 	GetUserFromToken(tokenString string) (*model.User, error)
@@ -26,14 +34,23 @@ type AuthService interface {
 
 // LoginResponse 登录响应
 type LoginResponse struct {
-	Token               string `json:"token"`
+	Token               string `json:"token,omitempty"`
 	UserID              string `json:"user_id"`
 	ForceChangePassword bool   `json:"force_change_password"`
+	RequiresTwoFactor   bool   `json:"requires_two_factor"`
+	ChallengeID         string `json:"challenge_id,omitempty"`
+}
+
+// TOTPSetup 2FA 设置结果
+type TOTPSetup struct {
+	Secret string `json:"secret"`
+	URL    string `json:"url"`
 }
 
 type authService struct {
-	repo *repository.Repository
-	cfg  *config.Config
+	repo  *repository.Repository
+	cfg   *config.Config
+	cache *cache.Cache
 }
 
 // 默认管理员信息（首次登录必须修改密码）
@@ -43,10 +60,11 @@ const (
 	DefaultAdminEmail    = "admin@yanhuang.local"
 )
 
-func NewAuthService(repo *repository.Repository, cfg *config.Config) AuthService {
+func NewAuthService(repo *repository.Repository, cfg *config.Config, c *cache.Cache) AuthService {
 	return &authService{
-		repo: repo,
-		cfg:  cfg,
+		repo:  repo,
+		cfg:   cfg,
+		cache: c,
 	}
 }
 
@@ -130,7 +148,15 @@ func (s *authService) Login(username, password string) (*LoginResponse, error) {
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
 		return nil, errors.New("invalid credentials")
 	}
+	if user.TotpEnabled {
+		challengeID := uuid.NewString()
+		s.cache.SetJSON(context.Background(), "yanhuang:2fa:"+challengeID, user.ID.String(), 5*time.Minute)
+		return &LoginResponse{UserID: user.ID.String(), RequiresTwoFactor: true, ChallengeID: challengeID}, nil
+	}
+	return s.issueToken(user)
+}
 
+func (s *authService) issueToken(user *model.User) (*LoginResponse, error) {
 	expiration := s.cfg.JWT.Expiration
 	if expiration <= 0 {
 		expiration = 24
@@ -140,17 +166,11 @@ func (s *authService) Login(username, password string) (*LoginResponse, error) {
 		"username": user.Username,
 		"exp":      time.Now().Add(time.Hour * time.Duration(expiration)).Unix(),
 	})
-
 	tokenString, err := token.SignedString([]byte(s.cfg.JWT.Secret))
 	if err != nil {
 		return nil, err
 	}
-
-	return &LoginResponse{
-		Token:               tokenString,
-		UserID:              user.ID.String(),
-		ForceChangePassword: user.NeedChangePassword,
-	}, nil
+	return &LoginResponse{Token: tokenString, UserID: user.ID.String(), ForceChangePassword: user.NeedChangePassword}, nil
 }
 
 func (s *authService) Register(username, email, password, fullName string) (*model.User, error) {
@@ -195,6 +215,97 @@ func (s *authService) Register(username, email, password, fullName string) (*mod
 		_ = s.repo.User.AddRole(user.ID, role.ID, nil)
 	}
 
+	return user, nil
+}
+
+func (s *authService) VerifyTOTP(challengeID, code string) (*LoginResponse, error) {
+	if challengeID == "" || code == "" {
+		return nil, errors.New("challenge_id and code are required")
+	}
+	var userID string
+	if !s.cache.GetJSON(context.Background(), "yanhuang:2fa:"+challengeID, &userID) {
+		return nil, errors.New("two-factor challenge expired")
+	}
+	parsedID, err := uuid.Parse(userID)
+	if err != nil {
+		return nil, errors.New("invalid two-factor challenge")
+	}
+	user, err := s.repo.User.GetByID(parsedID)
+	if err != nil {
+		return nil, errors.New("invalid credentials")
+	}
+	secret, err := crypto.Open(user.TotpSecret, s.cfg.Security.EncryptionKey)
+	if err != nil {
+		return nil, errors.New("two-factor configuration is invalid")
+	}
+	if !totp.Validate(code, secret) {
+		return nil, errors.New("invalid two-factor code")
+	}
+	s.cache.Delete(context.Background(), "yanhuang:2fa:"+challengeID)
+	return s.issueToken(user)
+}
+
+func (s *authService) SetupTOTP(userID uuid.UUID) (*TOTPSetup, error) {
+	user, err := s.repo.User.GetByID(userID)
+	if err != nil {
+		return nil, err
+	}
+	key, err := totp.Generate(totp.GenerateOpts{
+		Issuer:      "YanHuang",
+		AccountName: user.Username,
+		Period:      30,
+		Digits:      otp.DigitsSix,
+		Algorithm:   otp.AlgorithmSHA1,
+	})
+	if err != nil {
+		return nil, err
+	}
+	encrypted, err := crypto.Seal(key.Secret(), s.cfg.Security.EncryptionKey)
+	if err != nil {
+		return nil, err
+	}
+	s.cache.SetJSON(context.Background(), "yanhuang:2fa:pending:"+user.ID.String(), encrypted, 10*time.Minute)
+	return &TOTPSetup{Secret: key.Secret(), URL: key.URL()}, nil
+}
+
+func (s *authService) EnableTOTP(userID uuid.UUID, code string) (*model.User, error) {
+	user, err := s.repo.User.GetByID(userID)
+	if err != nil {
+		return nil, err
+	}
+	var encrypted string
+	if !s.cache.GetJSON(context.Background(), "yanhuang:2fa:pending:"+user.ID.String(), &encrypted) {
+		return nil, errors.New("two-factor setup expired")
+	}
+	secret, err := crypto.Open(encrypted, s.cfg.Security.EncryptionKey)
+	if err != nil {
+		return nil, err
+	}
+	if !totp.Validate(code, secret) {
+		return nil, errors.New("invalid two-factor code")
+	}
+	user.TotpSecret = encrypted
+	user.TotpEnabled = true
+	if err := s.repo.User.Update(user); err != nil {
+		return nil, err
+	}
+	s.cache.Delete(context.Background(), "yanhuang:2fa:pending:"+user.ID.String())
+	return user, nil
+}
+
+func (s *authService) DisableTOTP(userID uuid.UUID, password string) (*model.User, error) {
+	user, err := s.repo.User.GetByID(userID)
+	if err != nil {
+		return nil, err
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
+		return nil, errors.New("invalid credentials")
+	}
+	user.TotpEnabled = false
+	user.TotpSecret = ""
+	if err := s.repo.User.Update(user); err != nil {
+		return nil, err
+	}
 	return user, nil
 }
 

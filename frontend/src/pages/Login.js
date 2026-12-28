@@ -13,7 +13,49 @@ function Login() {
   const [changePasswordVisible, setChangePasswordVisible] = useState(false);
   const [changePasswordUserId, setChangePasswordUserId] = useState(null);
   const [currentPassword, setCurrentPassword] = useState('');
+  const [challengeVisible, setChallengeVisible] = useState(false);
+  const [challenge, setChallenge] = useState('');
+  const [challengeUserId, setChallengeUserId] = useState(null);
+  const [challengeCode, setChallengeCode] = useState('');
+  const [pendingPassword, setPendingPassword] = useState('');
   const [changePasswordForm] = Form.useForm();
+
+  const completeLogin = async (data, username) => {
+    setToken(data.token);
+    setUser({ id: data.user_id, username });
+    try {
+      const meRes = await authApi.getCurrentUser();
+      if (meRes?.data) {
+        setUser(meRes.data);
+      }
+    } catch (meError) {
+      // 保留登录接口返回的基础用户信息
+    }
+    if (data.force_change_password) {
+      setCurrentPassword(pendingPassword);
+      setChangePasswordUserId(data.user_id);
+      setChangePasswordVisible(true);
+      message.warning('首次登录，请修改默认密码');
+    } else {
+      message.success('登录成功');
+      navigate('/');
+    }
+  };
+
+  const handleVerifyChallenge = async () => {
+    setLoading(true);
+    try {
+      const res = await authApi.verifyTwoFactor({ challenge_id: challenge, code: challengeCode });
+      setChallengeVisible(false);
+      setChallenge('');
+      setChallengeCode('');
+      await completeLogin(res.data, challengeUserId || '用户');
+    } catch (error) {
+      message.error(getErrorMessage(error, '两步验证码校验失败'));
+    } finally {
+      setLoading(false);
+    }
+  };
   const navigate = useNavigate();
   const { setToken, setUser } = useAuthStore();
 
@@ -25,27 +67,17 @@ function Login() {
         password: values.password,
       });
 
-      setToken(res.data.token);
-      setUser({ id: res.data.user_id, username: values.username });
-      try {
-        const meRes = await authApi.getCurrentUser();
-        if (meRes?.data) {
-          setUser(meRes.data);
-        }
-      } catch (meError) {
-        // 保留登录接口返回的基础用户信息
+      if (res.data.requires_two_factor) {
+        setChallenge(res.data.challenge_id);
+        setChallengeUserId(res.data.user_id);
+        setPendingPassword(values.password);
+        setChallengeVisible(true);
+        message.info('请输入两步验证码');
+        return;
       }
 
-      // 检查是否需要强制改密码
-      if (res.data.force_change_password) {
-        setCurrentPassword(values.password);
-        setChangePasswordUserId(res.data.user_id);
-        setChangePasswordVisible(true);
-        message.warning('首次登录，请修改默认密码');
-      } else {
-        message.success('登录成功');
-        navigate('/');
-      }
+      setPendingPassword(values.password);
+      await completeLogin(res.data, values.username);
     } catch (error) {
       message.error(getErrorMessage(error, '登录失败'));
     } finally {
@@ -62,7 +94,7 @@ function Login() {
     setLoading(true);
     try {
       await userApi.changePassword(changePasswordUserId, {
-        old_password: currentPassword,
+        old_password: currentPassword || pendingPassword,
         new_password: values.new_password,
       });
       message.success('密码修改成功，请重新登录');
@@ -169,6 +201,22 @@ function Login() {
             </Button>
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title="两步验证"
+        open={challengeVisible}
+        confirmLoading={loading}
+        onOk={handleVerifyChallenge}
+        onCancel={() => setChallengeVisible(false)}
+      >
+        <Input
+          size="large"
+          placeholder="6 位动态验证码"
+          value={challengeCode}
+          onChange={(event) => setChallengeCode(event.target.value)}
+          maxLength={6}
+        />
       </Modal>
     </div>
   );

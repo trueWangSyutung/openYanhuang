@@ -89,11 +89,17 @@ final class YanHuangSDKTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [MockURLProtocol.self]
         let session = URLSession(configuration: config)
-        return YanHuangClient(
+        let client = YanHuangClient(
             configuration: configuration,
             session: session,
             callbackQueue: DispatchQueue(label: "com.yanhuang.sdk.tests.callback")
         )
+        client.setPrivacy(
+            agree: true,
+            policyVersion: "2026-12",
+            provider: { [configuration] in configuration.deviceProfile }
+        )
+        return client
     }
 
     private func jsonResponse(_ status: Int, _ json: String) -> (HTTPURLResponse, Data) {
@@ -104,6 +110,55 @@ final class YanHuangSDKTests: XCTestCase {
             headerFields: ["Content-Type": "application/json"]
         )!
         return (response, Data(json.utf8))
+    }
+
+    func testSDKOperationsRequirePrivacyAgreement() async throws {
+        let configuration = try makeConfiguration()
+        let client = YanHuangClient(
+            configuration: configuration,
+            callbackQueue: DispatchQueue(label: "com.yanhuang.sdk.tests.callback")
+        )
+
+        do {
+            _ = try await client.fetchConfig()
+            XCTFail("Expected privacyNotAgreed")
+        } catch let error as YanHuangError {
+            guard case .privacyNotAgreed = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+
+        XCTAssertFalse(client.isPrivacyAgreed)
+        client.setPrivacy(agree: true, policyVersion: "2026-12", deviceProfile: configuration.deviceProfile)
+        XCTAssertTrue(client.isPrivacyAgreed)
+        XCTAssertEqual(client.privacyPolicyVersion, "2026-12")
+        client.setPrivacy(agree: false)
+        XCTAssertFalse(client.isPrivacyAgreed)
+        XCTAssertNil(client.privacyPolicyVersion)
+    }
+
+    func testPrivacyDeviceProfileIsFetchedForEveryRequest() async throws {
+        final class ProfileBox {
+            var profile: DeviceProfile
+
+            init(profile: DeviceProfile) {
+                self.profile = profile
+            }
+        }
+
+        let configuration = try makeConfiguration()
+        let box = ProfileBox(profile: DeviceProfile(deviceID: "live-1", brand: "Apple", model: "iPhone", os: "iOS", osVersion: "17.0", appVersion: "1.0"))
+        let client = makeClient(configuration: configuration) { _ in
+            self.jsonResponse(200, #"{"code":0,"data":{"configs":{},"version":1}}"#)
+        }
+        client.setPrivacy(agree: true, policyVersion: "2026-12", provider: { box.profile })
+
+        _ = try await client.fetchConfig()
+        XCTAssertEqual(URLComponents(string: capturedRequests[0].url!.absoluteString)?.queryItems?.first(where: { $0.name == "device_id" })?.value, "live-1")
+
+        box.profile = DeviceProfile(deviceID: "live-2", brand: "Apple", model: "iPad", os: "iOS", osVersion: "17.1", appVersion: "1.1")
+        _ = try await client.fetchConfig()
+        XCTAssertEqual(URLComponents(string: capturedRequests[1].url!.absoluteString)?.queryItems?.first(where: { $0.name == "device_id" })?.value, "live-2")
     }
 
     func testConfigURLIncludesPathAndQueryParameters() throws {
@@ -304,6 +359,178 @@ final class YanHuangSDKTests: XCTestCase {
                 return XCTFail("Unexpected error: \(error)")
             }
         }
+    }
+
+    private func bodyData(from request: URLRequest) throws -> Data {
+        if let body = request.httpBody {
+            return body
+        }
+        guard let stream = request.httpBodyStream else {
+            XCTFail("Request body is unavailable")
+            throw NSError(domain: "YanHuangSDKTests", code: 1)
+        }
+        stream.open()
+        defer { stream.close() }
+
+        var data = Data()
+        let bufferSize = 4096
+        var buffer = [UInt8](repeating: 0, count: bufferSize)
+        while stream.streamStatus == .open && stream.hasBytesAvailable {
+            let read = stream.read(&buffer, maxLength: bufferSize)
+            if read <= 0 {
+                break
+            }
+            data.append(buffer, count: read)
+        }
+        return data
+    }
+
+    func testDeviceURLUsesProjectAndEnvironment() throws {
+        let configuration = try makeConfiguration()
+        XCTAssertEqual(
+            try configuration.deviceURL(action: "register").path,
+            "/api/v1/device/proj_123/production/register"
+        )
+    }
+
+    func testRegisterDeviceSuccess() async throws {
+        let configuration = try makeConfiguration()
+        let client = makeClient(configuration: configuration) { request in
+            XCTAssertEqual(request.httpMethod, "POST")
+            let body = try self.bodyData(from: request)
+            let json = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+            XCTAssertEqual(json?["app_key"] as? String, "ak_demo")
+            XCTAssertEqual(json?["device_id"] as? String, "device-1")
+            XCTAssertEqual(json?["consent"] as? Bool, true)
+            return self.jsonResponse(200, """
+            {"code":0,"data":{
+              "id":"device-uuid",
+              "project_id":"proj_123",
+              "environment":"production",
+              "device_id":"device-1",
+              "app_id":"app-uuid",
+              "brand":"Apple",
+              "model":"iPhone",
+              "os":"iOS",
+              "os_version":"17.0",
+              "app_version":"2.0.0",
+              "status":"registered",
+              "consent_granted":true,
+              "first_seen_at":"2026-01-01T00:00:00Z",
+              "last_seen_at":"2026-01-01T00:01:00Z",
+              "event_count":3,
+              "online":true
+            }}
+            """)
+        }
+
+        let device = try await client.registerDevice(consent: true)
+        XCTAssertEqual(device.id, "device-uuid")
+        XCTAssertEqual(device.deviceID, "device-1")
+        XCTAssertEqual(device.status, "registered")
+        XCTAssertTrue(device.consentGranted)
+        XCTAssertEqual(device.eventCount, 3)
+        XCTAssertTrue(device.online)
+        XCTAssertEqual(capturedRequests.first?.url?.path, "/api/v1/device/proj_123/production/register")
+    }
+
+    func testReportEventsSuccessAndRequestPayload() async throws {
+        let configuration = try makeConfiguration()
+        let client = makeClient(configuration: configuration) { request in
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+            let body = try self.bodyData(from: request)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let events = try XCTUnwrap(json["events"] as? [[String: Any]])
+            XCTAssertEqual(events.first?["event_name"] as? String, "checkout.completed")
+            let properties = try XCTUnwrap(events.first?["properties"] as? [String: Any])
+            XCTAssertEqual(properties["count"] as? Int, 3)
+            return self.jsonResponse(200, #"{"code":0,"data":{"accepted":1,"duplicate":0}}"#)
+        }
+
+        let event = TrackEvent(
+            eventID: "event-1",
+            name: "checkout.completed",
+            date: Date(timeIntervalSince1970: 0),
+            properties: [
+                "count": .number(3),
+                "basket": .array([.string("apple")])
+            ]
+        )
+        let result = try await client.reportEvents([event])
+        XCTAssertEqual(result.accepted, 1)
+        XCTAssertEqual(result.duplicate, 0)
+    }
+
+    func testReportEventsRejectsOversizedValue() async throws {
+        let configuration = try makeConfiguration()
+        let client = makeClient(configuration: configuration) { _ in
+            XCTFail("No request should be made")
+            return self.jsonResponse(500, "{}")
+        }
+        let event = TrackEvent(
+            name: "large.event",
+            properties: ["payload": .string(String(repeating: "x", count: 10_485_761))]
+        )
+        do {
+            _ = try await client.reportEvents([event])
+            XCTFail("Expected eventValueTooLarge")
+        } catch let error as YanHuangError {
+            guard case .eventValueTooLarge = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+        XCTAssertEqual(capturedRequests.count, 0)
+    }
+
+    func testReportEventsRejectsEmptyBatch() async throws {
+        let configuration = try makeConfiguration()
+        let client = makeClient(configuration: configuration) { _ in
+            XCTFail("No request should be made")
+            return self.jsonResponse(500, "{}")
+        }
+        do {
+            _ = try await client.reportEvents([])
+            XCTFail("Expected invalidEvent")
+        } catch let error as YanHuangError {
+            guard case .invalidEvent = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
+    func testReportExperimentMetricSuccess() async throws {
+        let configuration = try makeConfiguration()
+        let client = makeClient(configuration: configuration) { request in
+            XCTAssertEqual(request.httpMethod, "POST")
+            let body = try self.bodyData(from: request)
+            let json = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+            XCTAssertEqual(json?["metric_name"] as? String, "conversion")
+            XCTAssertEqual(json?["variant_id"] as? String, "variant-1")
+            return self.jsonResponse(200, """
+            {"code":0,"data":{
+              "id":"row-uuid",
+              "report_id":"report-1",
+              "project_id":"proj_123",
+              "experiment_id":"exp_1",
+              "variant_id":"variant-1",
+              "metric_name":"conversion",
+              "value":1,
+              "count":1,
+              "reported_at":"2026-01-01T00:00:00Z",
+              "ingested_at":"2026-01-01T00:00:01Z"
+            }}
+            """)
+        }
+        let result = try await client.reportExperimentMetric(
+            experimentID: "exp_1",
+            variantID: "variant-1",
+            metricName: "conversion",
+            value: 1,
+            reportID: "report-1"
+        )
+        XCTAssertEqual(result.reportID, "report-1")
+        XCTAssertEqual(result.metricName, "conversion")
+        XCTAssertEqual(capturedRequests.first?.url?.path, "/api/v1/metrics/experiments/exp_1/reports")
     }
 
     func testConfigUpdatedEventDecoding() throws {

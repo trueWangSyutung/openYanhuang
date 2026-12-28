@@ -58,6 +58,9 @@ func (h *configHandler) GetConfig(c *gin.Context) {
 		writeConfigError(c, err)
 		return
 	}
+	if h.svc.Metrics != nil {
+		h.svc.Metrics.ConfigRequests.WithLabelValues(projectID.String(), environment).Inc()
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
@@ -105,6 +108,9 @@ func (h *configHandler) GetGroupConfig(c *gin.Context) {
 	if err != nil {
 		writeConfigError(c, err)
 		return
+	}
+	if h.svc.Metrics != nil {
+		h.svc.Metrics.ConfigRequests.WithLabelValues(projectID.String(), environment).Inc()
 	}
 
 	c.JSON(http.StatusOK, gin.H{

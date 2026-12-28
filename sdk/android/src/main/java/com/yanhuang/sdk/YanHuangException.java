@@ -8,7 +8,10 @@ public final class YanHuangException extends Exception {
         HTTP_STATUS,
         API_ERROR,
         DECODING,
-        TRANSPORT
+        TRANSPORT,
+        INVALID_EVENT,
+        EVENT_VALUE_TOO_LARGE,
+        PRIVACY_NOT_AGREED
     }
 
     private final Kind kind;
@@ -62,5 +65,22 @@ public final class YanHuangException extends Exception {
 
     public static YanHuangException transport(String message) {
         return new YanHuangException(Kind.TRANSPORT, "YanHuang transport error: " + message, null, null);
+    }
+
+    public static YanHuangException invalidEvent(String message) {
+        return new YanHuangException(Kind.INVALID_EVENT, "Invalid YanHuang track event: " + message, null, null);
+    }
+
+    public static YanHuangException eventValueTooLarge(String message) {
+        return new YanHuangException(Kind.EVENT_VALUE_TOO_LARGE, "YanHuang event value too large: " + message, null, null);
+    }
+
+    public static YanHuangException privacyNotAgreed() {
+        return new YanHuangException(
+            Kind.PRIVACY_NOT_AGREED,
+            "User privacy agreement is required before using YanHuang SDK",
+            null,
+            null
+        );
     }
 }

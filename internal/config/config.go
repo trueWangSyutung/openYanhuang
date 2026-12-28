@@ -8,11 +8,16 @@ import (
 )
 
 type Config struct {
-	Server   ServerConfig
-	Database DatabaseConfig
-	Redis    RedisConfig
-	JWT      JWTConfig
-	Auth     AuthConfig
+	Server        ServerConfig
+	Database      DatabaseConfig
+	Redis         RedisConfig
+	JWT           JWTConfig
+	Auth          AuthConfig
+	Telemetry     TelemetryConfig
+	Security      SecurityConfig
+	GeoIP         GeoIPConfig
+	Observability ObservabilityConfig
+	Notification  NotificationConfig
 }
 
 type ServerConfig struct {
@@ -20,6 +25,7 @@ type ServerConfig struct {
 	Mode           string   // debug, release, test
 	AllowedOrigins []string `mapstructure:"allowed_origins"`
 	TrustedProxies []string `mapstructure:"trusted_proxies"`
+	MaxBodySizeMB  int      `mapstructure:"max_body_size_mb"`
 }
 
 type DatabaseConfig struct {
@@ -41,6 +47,34 @@ type AuthConfig struct {
 	AllowRegister bool `mapstructure:"allow_register"`
 }
 
+type TelemetryConfig struct {
+	OnlineThresholdMinutes int `mapstructure:"online_threshold_minutes"`
+	TouchThrottleSeconds   int `mapstructure:"touch_throttle_seconds"`
+	EventRetentionDays     int `mapstructure:"event_retention_days"`
+	MaxEventValueBytes     int `mapstructure:"max_event_value_bytes"`
+	MaxEventsPerBatch      int `mapstructure:"max_events_per_batch"`
+	MaxPropertiesPerEvent  int `mapstructure:"max_properties_per_event"`
+}
+
+type SecurityConfig struct {
+	EncryptionKey string `mapstructure:"encryption_key"`
+}
+
+type GeoIPConfig struct {
+	DatabasePath string `mapstructure:"database_path"`
+	CacheTTL     int    `mapstructure:"cache_ttl"`
+}
+
+type ObservabilityConfig struct {
+	PrometheusEnabled bool   `mapstructure:"prometheus_enabled"`
+	OTelEndpoint      string `mapstructure:"otel_endpoint"`
+	OTelServiceName   string `mapstructure:"otel_service_name"`
+}
+
+type NotificationConfig struct {
+	TimeoutCheckSeconds int `mapstructure:"timeout_check_seconds"`
+}
+
 func Load() (*Config, error) {
 	viper.SetConfigName("config")
 	viper.SetConfigType("yaml")
@@ -58,6 +92,7 @@ func Load() (*Config, error) {
 		"server.mode",
 		"server.allowed_origins",
 		"server.trusted_proxies",
+		"server.max_body_size_mb",
 		"database.dsn",
 		"redis.addr",
 		"redis.password",
@@ -65,6 +100,19 @@ func Load() (*Config, error) {
 		"jwt.secret",
 		"jwt.expiration",
 		"auth.allow_register",
+		"telemetry.online_threshold_minutes",
+		"telemetry.touch_throttle_seconds",
+		"telemetry.event_retention_days",
+		"telemetry.max_event_value_bytes",
+		"telemetry.max_events_per_batch",
+		"telemetry.max_properties_per_event",
+		"security.encryption_key",
+		"geoip.database_path",
+		"geoip.cache_ttl",
+		"observability.prometheus_enabled",
+		"observability.otel_endpoint",
+		"observability.otel_service_name",
+		"notification.timeout_check_seconds",
 	} {
 		_ = viper.BindEnv(key)
 	}
@@ -73,10 +121,22 @@ func Load() (*Config, error) {
 	viper.SetDefault("server.port", 8080)
 	viper.SetDefault("server.mode", "debug")
 	viper.SetDefault("server.allowed_origins", []string{"http://localhost:3000", "http://127.0.0.1:3000"})
+	viper.SetDefault("server.max_body_size_mb", 20)
 	viper.SetDefault("redis.addr", "localhost:6379")
 	viper.SetDefault("redis.db", 0)
 	viper.SetDefault("jwt.expiration", 24)
 	viper.SetDefault("auth.allow_register", false)
+	viper.SetDefault("telemetry.online_threshold_minutes", 5)
+	viper.SetDefault("telemetry.touch_throttle_seconds", 60)
+	viper.SetDefault("telemetry.event_retention_days", 90)
+	viper.SetDefault("telemetry.max_event_value_bytes", 10*1024*1024)
+	viper.SetDefault("telemetry.max_events_per_batch", 100)
+	viper.SetDefault("telemetry.max_properties_per_event", 100)
+	viper.SetDefault("geoip.database_path", "geoip.mmdb")
+	viper.SetDefault("geoip.cache_ttl", 300)
+	viper.SetDefault("observability.prometheus_enabled", true)
+	viper.SetDefault("observability.otel_service_name", "yanhuang-api")
+	viper.SetDefault("notification.timeout_check_seconds", 60)
 
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
@@ -87,6 +147,39 @@ func Load() (*Config, error) {
 	var cfg Config
 	if err := viper.Unmarshal(&cfg); err != nil {
 		return nil, err
+	}
+	if cfg.Server.MaxBodySizeMB <= 0 {
+		cfg.Server.MaxBodySizeMB = 20
+	}
+	if cfg.Telemetry.OnlineThresholdMinutes <= 0 {
+		cfg.Telemetry.OnlineThresholdMinutes = 5
+	}
+	if cfg.Telemetry.TouchThrottleSeconds <= 0 {
+		cfg.Telemetry.TouchThrottleSeconds = 60
+	}
+	if cfg.Telemetry.EventRetentionDays <= 0 {
+		cfg.Telemetry.EventRetentionDays = 90
+	}
+	if cfg.Telemetry.MaxEventValueBytes <= 0 {
+		cfg.Telemetry.MaxEventValueBytes = 10 * 1024 * 1024
+	}
+	if cfg.Telemetry.MaxEventsPerBatch <= 0 {
+		cfg.Telemetry.MaxEventsPerBatch = 100
+	}
+	if cfg.Telemetry.MaxPropertiesPerEvent <= 0 {
+		cfg.Telemetry.MaxPropertiesPerEvent = 100
+	}
+	if cfg.GeoIP.CacheTTL <= 0 {
+		cfg.GeoIP.CacheTTL = 300
+	}
+	if cfg.GeoIP.DatabasePath == "" {
+		cfg.GeoIP.DatabasePath = "geoip.mmdb"
+	}
+	if cfg.Observability.OTelServiceName == "" {
+		cfg.Observability.OTelServiceName = "yanhuang-api"
+	}
+	if cfg.Notification.TimeoutCheckSeconds <= 0 {
+		cfg.Notification.TimeoutCheckSeconds = 60
 	}
 
 	// 字符串形式的环境变量覆盖列表配置（逗号分隔）

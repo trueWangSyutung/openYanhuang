@@ -9,7 +9,7 @@
 | Docker Compose | 单机快速上线、测试环境 | 本文档「Docker Compose 部署」 | `docker-compose.yml`、`Dockerfile`、`Dockerfile.frontend`、`nginx/nginx.conf`、`.env.example` |
 | Docker Compose + HTTPS | 单机生产环境 | 本文档「HTTPS 与反向代理」 | `nginx/nginx.ssl.conf.example` |
 | 宝塔面板（二进制/源码） | 已有宝塔面板的 Linux 服务器 | [deploy/baota/DEPLOY.md](../deploy/baota/DEPLOY.md) | `deploy/baota/deploy.sh`、`deploy/baota/nginx.conf`、`deploy/baota/init.sql` |
-| Kubernetes | 多副本集群部署 | [deploy/kubernetes/README.md](../deploy/kubernetes/README.md) | `deploy/kubernetes/api-deployment.yaml`、`deploy/kubernetes/database-deployment.yaml` |
+| Kubernetes | 多副本集群部署 | [deploy/kubernetes/README.md](../deploy/kubernetes/README.md) | `deploy/kubernetes/api-deployment.yaml`、`database-deployment.yaml`、`frontend-deployment.yaml` |
 | 本地开发 | 开发与联调 | [README.md](../README.md)「本地开发」 | `.env.example` |
 
 ## 通用要求
@@ -19,7 +19,11 @@
 - 对外端口：HTTP 80 / HTTPS 443；API 直连端口默认 `8080`
 - 健康检查：`GET /health`
 - 客户端配置接口：`/api/v1/configs/{project_id}/{environment}[/{group_code}]`
+- 设备注册/心跳/事件上报：`/api/v1/device/{project_id}/{environment}/register|heartbeat|events`
+- 管理端设备指标：`/api/v1/devices`、`/api/v1/devices/stats`、`/api/v1/device-events`
+- 环境、IP 地址组、审批规则、通知渠道与实验指标看板 API：见 [docs/API.md](API.md) 第 15-19 节
 - 配置变更推送：`/api/v1/ws/configs/{project_id}/{environment}?token=<JWT>`
+- Prometheus：`GET /metrics`（根路径）
 - 默认管理员：用户名 `admin`，初始密码 `admin`，**首次登录强制修改密码**
 
 ### 核心环境变量
@@ -35,13 +39,28 @@
 | `YANHUANG_SERVER_ALLOWED_ORIGINS` | 允许的 CORS / WebSocket Origin，逗号分隔 | 生产建议显式配置 |
 | `YANHUANG_SERVER_TRUSTED_PROXIES` | 受信代理 CIDR/IP，逗号分隔；留空表示不信任代理头 | 经反向代理时建议配置 |
 | `YANHUANG_AUTH_ALLOW_REGISTER` | 是否开放自助注册，默认 `false` | 可选 |
+| `YANHUANG_SERVER_MAX_BODY_SIZE_MB` | API 请求体上限（MB），默认 20；生产反向代理需同步放宽 | 可选 |
+| `YANHUANG_TELEMETRY_ONLINE_THRESHOLD_MINUTES` | 在线/存活率阈值，默认 5 分钟 | 可选 |
+| `YANHUANG_TELEMETRY_TOUCH_THROTTLE_SECONDS` | 配置请求刷新设备 `last_seen_at` 的最小间隔，默认 60 秒 | 可选 |
+| `YANHUANG_TELEMETRY_EVENT_RETENTION_DAYS` | 埋点事件保留天数，默认 90 天 | 可选 |
+| `YANHUANG_TELEMETRY_MAX_EVENT_VALUE_BYTES` | 单个埋点 KV value 上限，默认 `10485760`（10 MiB） | 可选 |
+| `YANHUANG_TELEMETRY_MAX_EVENTS_PER_BATCH` | 单次事件上报条数上限，默认 100 | 可选 |
+| `YANHUANG_TELEMETRY_MAX_PROPERTIES_PER_EVENT` | 单事件 KV key 上限，默认 100 | 可选 |
+| `YANHUANG_SECURITY_ENCRYPTION_KEY` | AES-GCM 敏感配置加密密钥（32 字节或其 base64） | 使用 2FA/通知密钥时强烈建议必填 |
+| `YANHUANG_GEOIP_DATABASE_PATH` | MaxMind `.mmdb` 文件路径 | IP 地理定向必填 |
+| `YANHUANG_GEOIP_CACHE_TTL` | IP 解析缓存秒数，默认 300 | 可选 |
+| `YANHUANG_OBSERVABILITY_PROMETHEUS_ENABLED` | 是否暴露 `/metrics`，默认 true | 可选 |
+| `YANHUANG_OBSERVABILITY_OTEL_ENDPOINT` | OpenTelemetry OTLP endpoint；留空表示未启用 | 可选 |
+| `YANHUANG_NOTIFICATION_TIMEOUT_CHECK_SECONDS` | 审批超时任务检查间隔，默认 60 秒 | 可选 |
 | `REACT_APP_API_BASE` | 前端构建时 API Base，默认 `/api/v1` | 构建参数 |
 
 密钥生成示例（不要把输出写入文档或提交）：
 
 ```bash
-openssl rand -hex 32
+openssl rand -base64 32
 ```
+
+- 密钥仅通过环境变量或 Secret 注入，不写入仓库、日志和回复。
 
 ## Docker Compose 部署
 
@@ -59,6 +78,9 @@ cp .env.example .env
 - 将 `YANHUANG_JWT_SECRET` 替换为 `openssl rand -hex 32` 生成的随机值（至少 32 位）
 - 将 `YANHUANG_SERVER_ALLOWED_ORIGINS` 设置为实际访问来源，例如 `http://localhost` 或 `https://your-domain.com`
 - 如经反向代理访问，按代理地址配置 `YANHUANG_SERVER_TRUSTED_PROXIES`
+- 如使用 TOTP 或通知渠道 Secret，配置 `YANHUANG_SECURITY_ENCRYPTION_KEY`
+- 如使用 IP 地理定向，将 MaxMind `.mmdb` 文件挂载到服务端并配置 `YANHUANG_GEOIP_DATABASE_PATH`
+- 如需要上报 10 MiB KV value，确认 `YANHUANG_SERVER_MAX_BODY_SIZE_MB` 与 Nginx `client_max_body_size` 均高于实际请求体大小（默认 20MB / 25MB）
 
 > 注意：`.env.example` 默认来源包含 `http://localhost:3000`（供本地前端开发）；Docker Compose 前端入口默认是 `http://localhost`，复制后请按实际入口调整允许来源，否则浏览器 WebSocket 可能因 Origin 校验被拒绝。
 
@@ -169,17 +191,30 @@ kubectl rollout status deployment/yanhuang-api
 
 注意事项：
 
-- 当前清单不包含前端 Deployment；前端需单独构建镜像（可基于 `Dockerfile.frontend`）并部署，或由外部 Nginx/CDN 托管静态资源并反代 API
+- 前端清单为 `deploy/kubernetes/frontend-deployment.yaml`，镜像建议由 `Dockerfile.frontend` 构建并推送到私有仓库；其 Ingress 将 `/api/v1` 转发到 `yanhuang-api`
+- 若使用外部 Nginx/CDN 托管静态资源，则无需部署前端清单，但必须确保 API/WebSocket 反代规则仍指向集群 Service
 - Ingress 默认保留 `/api/v1` 路径；启用 HTTPS 时在集群配置证书与 TLS 终止，并同步更新 `YANHUANG_SERVER_ALLOWED_ORIGINS`
 - 集群内通过 Ingress/Nginx 访问时，配置 `YANHUANG_SERVER_TRUSTED_PROXIES` 以获取真实客户端 IP
 - Secret 仅通过 `kubectl create secret` 或外部密钥管理系统注入，不要提交到仓库
 
-## 数据库初始化与升级
+## 数据库初始化、分区与升级
 
 - 后端启动时调用 `model.AutoMigrate` 自动迁移表结构，并初始化 RBAC 与默认管理员
 - `deploy/baota/init.sql` 提供建表 SQL 参考；使用自动迁移时无需手工导入
+- 设备数据保存在 `devices` 表，设备维度状态和活跃窗口依赖 `project_id`、`environment`、`device_id`、`last_seen_at` 索引
+- 埋点事件保存在按 UTC 日期 RANGE 分区的 `device_events` 表，分区命名 `device_events_YYYYMMDD`；后台任务会补建当日/次日分区，并按 `YANHUANG_TELEMETRY_EVENT_RETENTION_DAYS` 删除过期分区
+- AB 指标上报保存在按 UTC 日期 RANGE 分区的 `experiment_metric_reports` 表，支持 `report_id + reported_at` 幂等写入与变体聚合查询
+- 多副本会并发执行分区维护，`CREATE/DROP ... IF EXISTS` 为幂等操作；大规模环境建议将分区创建/清理改为外部调度器以降低重复 DDL
 - 升级前先备份数据库；升级后观察 `/health` 与 `api` 日志
 - 不要随意删除 Docker 命名卷或 Kubernetes PVC，否则会丢失配置与审批数据
+
+## IP 地理与合规配置
+
+- 下载 MaxMind GeoLite2 City 或 GeoIP2 City 的 `.mmdb`，部署到服务端可读路径；仓库不内置、不提交数据库文件
+- 使用 GeoLite2 前必须遵守 MaxMind 许可及署名要求；如数据受 GDPR/个人信息保护法规约束，应在隐私政策说明 IP 解析目的、保留期与拒绝方式
+- 建议将 GeoIP 文件挂载到 `/var/lib/yanhuang/geoip.mmdb`，并设置 `YANHUANG_GEOIP_DATABASE_PATH`
+- 数据库缺失时服务端仍可精确匹配 IP/CIDR/IP 地址组，但国家/省份/城市条件不会命中
+- `X-Forwarded-For` 只有在 `YANHUANG_SERVER_TRUSTED_PROXIES` 覆盖反向代理地址时才会被信任，避免伪造 IP 绕过定向策略
 
 ## 客户端接入
 
@@ -192,9 +227,13 @@ kubectl rollout status deployment/yanhuang-api
 
 - `fetchConfig`：获取项目配置（`app_key`、`package_name`、`device_id` 与可选设备信息作为查询参数）
 - `fetchGroupConfig`：获取分组配置与 AB 实验变体（`experiment.id`、`experiment.variant_id`）
+- `requestPrivacy/setPrivacy`：用户同意前禁用配置读取、订阅、注册、心跳与上报；同意后可自动采集设备档案
+- `registerDevice` / `heartbeat`：在用户明确授权后注册设备、更新设备存活状态；未授权客户端不得调用
+- `reportEvents`：批量上报 KV 埋点事件；SDK 本地限制单个 value 最大 10 MiB、单批最大 100 条，服务端执行最终校验
+- `reportExperimentMetric`：上报实验变体指标，支持 `report_id` 幂等
 - `observeConfigUpdates`：通过 WebSocket 订阅 `config_updated` 事件（需要已登录管理端用户的 JWT，并具备配置读取权限）
 
-当前后端未实现设备注册、设备信息上报与指标上报接口，SDK 不包含对应方法。完整协议见 [docs/API.md](API.md)。
+合规接入要求：SDK 必须先调用 `setPrivacy(..., agree=true, policyVersion=...)` 才能读取配置、订阅推送、注册设备、心跳或上报埋点；未同意时客户端本地即拒绝请求。同意后 SDK 可自动采集设备档案；调用前仍应展示隐私政策并取得用户授权。设备删除或用户撤回授权应结合管理端 `DELETE /devices/{id}?hard=true` 与保留期策略执行。当前后端未实现 IP 地理库、指标显著性检验与统计看板，SDK 不包含对应方法。完整协议见 [docs/API.md](API.md)。
 
 ## 运维与故障排查
 
@@ -222,7 +261,8 @@ docker compose exec api wget -qO- http://127.0.0.1:8080/health
 | --- | --- |
 | [README.md](../README.md) | 项目介绍、快速开始、本地开发、测试与配置说明 |
 | [docs/API.md](API.md) | 完整 REST / WebSocket 接口协议 |
-| [docs/DEPLOYMENT.md](DEPLOYMENT.md) | 本文档：部署总览、Docker Compose、HTTPS、Kubernetes、运维 |
+| [docs/ARCHITECTURE.md](ARCHITECTURE.md) | 后端、前端、SDK 模块目录与职责边界 |
+| [docs/DEPLOYMENT.md](DEPLOYMENT.md) | 本文档：部署总览、Docker Compose、HTTPS、IP 地理、Kubernetes、运维 |
 | [deploy/baota/DEPLOY.md](../deploy/baota/DEPLOY.md) | 宝塔面板部署指南 |
 | [deploy/baota/deploy.sh](../deploy/baota/deploy.sh) | 宝塔自动部署脚本 |
 | [deploy/baota/nginx.conf](../deploy/baota/nginx.conf) | 宝塔站点 Nginx 配置 |
@@ -230,6 +270,7 @@ docker compose exec api wget -qO- http://127.0.0.1:8080/health
 | [deploy/kubernetes/README.md](../deploy/kubernetes/README.md) | Kubernetes 部署说明 |
 | [deploy/kubernetes/api-deployment.yaml](../deploy/kubernetes/api-deployment.yaml) | Kubernetes API Deployment / Service / Ingress |
 | [deploy/kubernetes/database-deployment.yaml](../deploy/kubernetes/database-deployment.yaml) | Kubernetes PostgreSQL / Redis 清单 |
+| [deploy/kubernetes/frontend-deployment.yaml](../deploy/kubernetes/frontend-deployment.yaml) | Kubernetes 前端 Deployment / Service / Ingress |
 | [nginx/nginx.conf](../nginx/nginx.conf) | Docker Compose 内置 Nginx 配置 |
 | [nginx/nginx.ssl.conf.example](../nginx/nginx.ssl.conf.example) | HTTPS Nginx 配置示例 |
 | [sdk/ios/README.md](../sdk/ios/README.md) | iOS SDK 集成文档 |

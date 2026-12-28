@@ -65,6 +65,12 @@ func (h *approvalHandler) CreateTicket(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid target_id"})
 		return
 	}
+	if h.svc.Access != nil {
+		if err := h.svc.Access.EnsureProject(currentUser(c), projectID, "approval", "create"); err != nil {
+			writeAccessError(c, err)
+			return
+		}
+	}
 
 	// 从上下文获取用户ID
 	userID, exists := c.Get("userID")

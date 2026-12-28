@@ -7,6 +7,8 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/yanhuang/yanhuang/internal/config"
+	"github.com/yanhuang/yanhuang/internal/crypto"
 	"github.com/yanhuang/yanhuang/internal/model"
 	"github.com/yanhuang/yanhuang/internal/repository"
 )
@@ -26,10 +28,22 @@ type AppService interface {
 
 type appService struct {
 	repo *repository.Repository
+	cfg  *config.Config
 }
 
-func NewAppService(repo *repository.Repository) AppService {
-	return &appService{repo: repo}
+func NewAppService(repo *repository.Repository, cfg *config.Config) AppService {
+	return &appService{repo: repo, cfg: cfg}
+}
+
+func (s *appService) encryptSecret(value string) string {
+	if s.cfg == nil || s.cfg.Security.EncryptionKey == "" {
+		return value
+	}
+	encrypted, err := crypto.Seal(value, s.cfg.Security.EncryptionKey)
+	if err != nil {
+		return value
+	}
+	return encrypted
 }
 
 func (s *appService) Create(projectID uuid.UUID, name, packageName, description string) (*model.App, error) {
@@ -47,7 +61,7 @@ func (s *appService) Create(projectID uuid.UUID, name, packageName, description 
 
 	// 生成App Key和App Secret
 	appKey := generateRandomKey(32)
-	appSecret := generateRandomKey(64)
+	appSecret := s.encryptSecret(generateRandomKey(64))
 
 	app := &model.App{
 		ProjectID:   projectID,
@@ -121,7 +135,7 @@ func (s *appService) RegenerateAppKey(id uuid.UUID) (*model.App, error) {
 
 	// 重新生成App Key和App Secret
 	app.AppKey = generateRandomKey(32)
-	app.AppSecret = generateRandomKey(64)
+	app.AppSecret = s.encryptSecret(generateRandomKey(64))
 
 	if err := s.repo.App.Update(app); err != nil {
 		return nil, err

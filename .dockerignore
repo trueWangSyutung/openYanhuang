@@ -20,3 +20,6 @@ deploy
 docs
 PRD.MD
 tests
+*.mmdb
+geoip/
+sdk

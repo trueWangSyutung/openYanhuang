@@ -12,6 +12,8 @@ bin/
 *.tar.gz
 *.tgz
 deploy/**/ssl/
+*.mmdb
+geoip/
 
 # Test binary, built with `go test -c`
 *.test
@@ -51,6 +53,7 @@ logs/
 # Temporary
 tmp/
 temp/
+dist/
 
 # iOS / Swift Package
 sdk/ios/.build/

@@ -22,6 +22,7 @@ import {
   PlayCircleOutlined,
   PauseCircleOutlined,
   StopOutlined,
+  BarChartOutlined,
 } from '@ant-design/icons';
 import { experimentApi, configGroupApi } from '../api/api';
 import {
@@ -302,6 +303,13 @@ function ExperimentList() {
               终止
             </Button>
           )}
+          <Button
+            type="link"
+            icon={<BarChartOutlined />}
+            onClick={() => navigate(`/experiments/${record.id}/metrics`)}
+          >
+            指标看板
+          </Button>
           {record.status === 'draft' && (
             <>
               <Button

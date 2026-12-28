@@ -36,29 +36,74 @@ func (r *userRepository) Create(user *model.User) error {
 
 func (r *userRepository) GetByID(id uuid.UUID) (*model.User, error) {
 	var user model.User
-	err := r.db.Preload("Roles.Permissions").Where("id = ?", id).First(&user).Error
+	err := r.db.Where("id = ?", id).First(&user).Error
 	if err != nil {
 		return nil, err
 	}
-	return &user, nil
+	return &user, r.attachRoles(&user)
 }
 
 func (r *userRepository) GetByUsername(username string) (*model.User, error) {
 	var user model.User
-	err := r.db.Preload("Roles.Permissions").Where("username = ?", username).First(&user).Error
+	err := r.db.Where("username = ?", username).First(&user).Error
 	if err != nil {
 		return nil, err
 	}
-	return &user, nil
+	return &user, r.attachRoles(&user)
 }
 
 func (r *userRepository) GetByEmail(email string) (*model.User, error) {
 	var user model.User
-	err := r.db.Preload("Roles.Permissions").Where("email = ?", email).First(&user).Error
+	err := r.db.Where("email = ?", email).First(&user).Error
 	if err != nil {
 		return nil, err
 	}
-	return &user, nil
+	return &user, r.attachRoles(&user)
+}
+
+func (r *userRepository) attachRoles(user *model.User) error {
+	type assignment struct {
+		model.Role
+		ProjectID *uuid.UUID
+	}
+	var assignments []assignment
+	err := r.db.Table("user_roles").
+		Select("roles.*, user_roles.project_id").
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("user_roles.user_id = ? AND roles.deleted_at IS NULL", user.ID).
+		Find(&assignments).Error
+	if err != nil {
+		return err
+	}
+	if len(assignments) == 0 {
+		user.Roles = nil
+		return nil
+	}
+
+	roleIDs := make([]uuid.UUID, 0, len(assignments))
+	seen := make(map[uuid.UUID]bool, len(assignments))
+	for _, assignment := range assignments {
+		if !seen[assignment.ID] {
+			roleIDs = append(roleIDs, assignment.ID)
+			seen[assignment.ID] = true
+		}
+	}
+	var roles []model.Role
+	if err := r.db.Preload("Permissions").Where("id IN ?", roleIDs).Find(&roles).Error; err != nil {
+		return err
+	}
+	permissionsByRole := make(map[uuid.UUID][]model.Permission, len(roles))
+	for _, role := range roles {
+		permissionsByRole[role.ID] = role.Permissions
+	}
+	user.Roles = make([]model.Role, 0, len(assignments))
+	for _, assignment := range assignments {
+		role := assignment.Role
+		role.ProjectID = assignment.ProjectID
+		role.Permissions = permissionsByRole[role.ID]
+		user.Roles = append(user.Roles, role)
+	}
+	return nil
 }
 
 func (r *userRepository) Update(user *model.User) error {
@@ -76,11 +121,15 @@ func (r *userRepository) List(page, pageSize int) ([]model.User, int64, error) {
 	r.db.Model(&model.User{}).Count(&total)
 
 	offset := (page - 1) * pageSize
-	err := r.db.Preload("Roles.Permissions").Offset(offset).Limit(pageSize).Order("created_at DESC").Find(&users).Error
+	err := r.db.Offset(offset).Limit(pageSize).Order("created_at DESC").Find(&users).Error
 	if err != nil {
 		return nil, 0, err
 	}
-
+	for i := range users {
+		if err := r.attachRoles(&users[i]); err != nil {
+			return nil, 0, err
+		}
+	}
 	return users, total, nil
 }
 

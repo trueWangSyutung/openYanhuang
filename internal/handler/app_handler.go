@@ -57,6 +57,13 @@ func (h *appHandler) Create(c *gin.Context) {
 		return
 	}
 
+	if h.svc.Access != nil {
+		if err := h.svc.Access.EnsureProject(currentUser(c), projectID, "app", "create"); err != nil {
+			writeAccessError(c, err)
+			return
+		}
+	}
+
 	app, err := h.svc.App.Create(projectID, req.Name, req.PackageName, req.Description)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

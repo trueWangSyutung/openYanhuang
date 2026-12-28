@@ -192,6 +192,8 @@ CREATE TABLE IF NOT EXISTS users (
     full_name VARCHAR(128),
     status VARCHAR(16) DEFAULT 'active',
     need_change_password BOOLEAN DEFAULT false,
+    totp_enabled BOOLEAN DEFAULT FALSE,
+    totp_secret TEXT,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW(),
     deleted_at TIMESTAMP
@@ -263,6 +265,155 @@ CREATE TABLE IF NOT EXISTS apps (
     deleted_at TIMESTAMP
 );
 
+-- 设备注册表
+CREATE TABLE IF NOT EXISTS devices (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    environment VARCHAR(32) NOT NULL,
+    device_id VARCHAR(128) NOT NULL,
+    app_id UUID NOT NULL REFERENCES apps(id),
+    brand VARCHAR(64),
+    model VARCHAR(128),
+    os VARCHAR(32),
+    os_version VARCHAR(64),
+    app_version VARCHAR(64),
+    status VARCHAR(16) DEFAULT 'registered',
+    consent_granted BOOLEAN DEFAULT FALSE,
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ,
+    event_count BIGINT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
+);
+
+-- 设备埋点事件表（按 UTC 日期 RANGE 分区；应用启动会补建每日分区）
+CREATE TABLE IF NOT EXISTS device_events (
+    id UUID NOT NULL DEFAULT uuid_generate_v4(),
+    event_id VARCHAR(128) NOT NULL,
+    project_id UUID NOT NULL REFERENCES projects(id),
+    app_id UUID NOT NULL REFERENCES apps(id),
+    device_id VARCHAR(128) NOT NULL,
+    environment VARCHAR(32) NOT NULL DEFAULT '',
+    event_name VARCHAR(64) NOT NULL,
+    event_time TIMESTAMPTZ NOT NULL,
+    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    payload_bytes BIGINT NOT NULL DEFAULT 0,
+    ingested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (id, event_time)
+) PARTITION BY RANGE (event_time);
+
+-- 环境实体表
+CREATE TABLE IF NOT EXISTS environments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    code VARCHAR(64) NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    description TEXT,
+    sort INT DEFAULT 0,
+    status VARCHAR(16) DEFAULT 'active',
+    is_default BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
+);
+
+-- IP 地址组
+CREATE TABLE IF NOT EXISTS ip_groups (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    name VARCHAR(128) NOT NULL,
+    code VARCHAR(64) NOT NULL,
+    description TEXT,
+    tags TEXT[],
+    status VARCHAR(16) DEFAULT 'active',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS ip_addresses (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    group_id UUID NOT NULL REFERENCES ip_groups(id),
+    cidr VARCHAR(128) NOT NULL,
+    comment VARCHAR(256),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
+);
+
+-- 审批规则
+CREATE TABLE IF NOT EXISTS approval_rules (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    name VARCHAR(128) NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    environment VARCHAR(32) NOT NULL DEFAULT '*',
+    priority VARCHAR(16) DEFAULT 'normal',
+    mode VARCHAR(16) DEFAULT 'serial',
+    timeout_seconds INT DEFAULT 0,
+    timeout_action VARCHAR(16) DEFAULT 'hold',
+    enabled BOOLEAN DEFAULT TRUE,
+    notify_channel_ids UUID[],
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS approval_rule_steps (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    rule_id UUID NOT NULL REFERENCES approval_rules(id),
+    "order" INT NOT NULL,
+    approver_id UUID,
+    role_code VARCHAR(32),
+    required BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS notification_channels (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id),
+    name VARCHAR(128) NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    enabled BOOLEAN DEFAULT TRUE,
+    config_encrypted TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS approval_notification_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    ticket_id UUID NOT NULL REFERENCES approval_tickets(id),
+    channel_id UUID NOT NULL REFERENCES notification_channels(id),
+    event VARCHAR(32) NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    error TEXT,
+    sent_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ
+);
+
+-- AB 实验指标上报表（按日 RANGE 分区）
+CREATE TABLE IF NOT EXISTS experiment_metric_reports (
+    id UUID NOT NULL DEFAULT uuid_generate_v4(),
+    report_id VARCHAR(128) NOT NULL,
+    project_id UUID NOT NULL REFERENCES projects(id),
+    experiment_id UUID NOT NULL REFERENCES experiments(id),
+    variant_id UUID NOT NULL REFERENCES variants(id),
+    metric_name VARCHAR(64) NOT NULL,
+    value DOUBLE PRECISION NOT NULL DEFAULT 0,
+    count BIGINT NOT NULL DEFAULT 1,
+    device_id VARCHAR(128) NOT NULL DEFAULT '',
+    reported_at TIMESTAMPTZ NOT NULL,
+    ingested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    PRIMARY KEY (id, reported_at)
+) PARTITION BY RANGE (reported_at);
+
 -- 创建索引
 CREATE UNIQUE INDEX IF NOT EXISTS idx_project_group_code ON config_groups(project_id, code) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_project_key ON config_items(project_id, key) WHERE deleted_at IS NULL;
@@ -277,6 +428,25 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_resource ON audit_logs(resource_type, 
 CREATE INDEX IF NOT EXISTS idx_apps_project ON apps(project_id);
 CREATE INDEX IF NOT EXISTS idx_apps_package ON apps(package_name);
 CREATE INDEX IF NOT EXISTS idx_apps_key ON apps(app_key);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_device_project_env_id ON devices(project_id, environment, device_id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_devices_app ON devices(app_id);
+CREATE INDEX IF NOT EXISTS idx_devices_status_last_seen ON devices(project_id, environment, status, last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS idx_devices_created ON devices(project_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_device_events_event_id_time ON device_events(event_id, event_time);
+CREATE INDEX IF NOT EXISTS idx_device_events_device_time ON device_events(project_id, environment, device_id, event_time DESC);
+CREATE INDEX IF NOT EXISTS idx_device_events_name_time ON device_events(project_id, environment, event_name, event_time DESC);
+CREATE INDEX IF NOT EXISTS idx_device_events_time ON device_events(event_time DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_environment_project_code ON environments(project_id, code) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_environments_project_sort ON environments(project_id, sort, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ip_group_project_code ON ip_groups(project_id, code) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_ip_addresses_group ON ip_addresses(group_id);
+CREATE INDEX IF NOT EXISTS idx_approval_rules_project_lookup ON approval_rules(project_id, type, environment, enabled);
+CREATE INDEX IF NOT EXISTS idx_approval_rule_steps_rule_order ON approval_rule_steps(rule_id, "order");
+CREATE INDEX IF NOT EXISTS idx_notification_channels_project ON notification_channels(project_id, enabled);
+CREATE INDEX IF NOT EXISTS idx_approval_notification_logs_ticket ON approval_notification_logs(ticket_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_experiment_metric_reports_id_time ON experiment_metric_reports(report_id, reported_at);
+CREATE INDEX IF NOT EXISTS idx_experiment_metric_reports_variant_time ON experiment_metric_reports(experiment_id, variant_id, metric_name, reported_at DESC);
+CREATE INDEX IF NOT EXISTS idx_experiment_metric_reports_project_time ON experiment_metric_reports(project_id, experiment_id, reported_at DESC);
 
 -- 插入默认角色
 INSERT INTO roles (name, code, description) VALUES
@@ -303,6 +473,7 @@ INSERT INTO permissions (resource, action, name) VALUES
 ('config_item', 'update', '更新配置项'),
 ('config_item', 'delete', '删除配置项'),
 ('config_item', 'publish', '发布配置项'),
+('config_item', 'archive', '归档配置项'),
 ('config_item', 'rollback', '回滚配置项'),
 ('release_strategy', 'read', '查看放量策略'),
 ('release_strategy', 'create', '创建放量策略'),
@@ -319,6 +490,28 @@ INSERT INTO permissions (resource, action, name) VALUES
 ('app', 'create', '创建应用'),
 ('app', 'update', '更新应用'),
 ('app', 'delete', '删除应用'),
+('device', 'read', '查看设备'),
+('device', 'update', '更新设备状态'),
+('device', 'delete', '删除设备'),
+('device_event', 'read', '查看埋点事件'),
+('environment', 'read', '查看环境'),
+('environment', 'create', '创建环境'),
+('environment', 'update', '更新环境'),
+('environment', 'delete', '删除环境'),
+('environment', 'sync', '同步环境'),
+('ip_group', 'read', '查看IP地址组'),
+('ip_group', 'create', '创建IP地址组'),
+('ip_group', 'update', '更新IP地址组'),
+('ip_group', 'delete', '删除IP地址组'),
+('approval_rule', 'read', '查看审批规则'),
+('approval_rule', 'create', '创建审批规则'),
+('approval_rule', 'update', '更新审批规则'),
+('approval_rule', 'delete', '删除审批规则'),
+('notification', 'read', '查看通知渠道'),
+('notification', 'create', '创建通知渠道'),
+('notification', 'update', '更新通知渠道'),
+('notification', 'delete', '删除通知渠道'),
+('notification', 'test', '测试通知渠道'),
 ('user', 'manage', '管理用户'),
 ('audit_log', 'read', '查看审计日志')
 ON CONFLICT (resource, action) DO NOTHING;

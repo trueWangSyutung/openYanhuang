@@ -15,7 +15,7 @@ import {
   Tag,
 } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
-import { releaseStrategyApi, configGroupApi } from '../api/api';
+import { releaseStrategyApi, configGroupApi, ipGroupApi } from '../api/api';
 import { ENV_COLORS, ENV_LABELS, getErrorMessage } from '../utils/labels';
 
 const { Title } = Typography;
@@ -25,6 +25,7 @@ function ReleaseStrategyList() {
   const navigate = useNavigate();
   const [strategies, setStrategies] = useState([]);
   const [configGroups, setConfigGroups] = useState([]);
+  const [ipGroups, setIpGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingStrategy, setEditingStrategy] = useState(null);
@@ -57,10 +58,20 @@ function ReleaseStrategyList() {
     }
   }, [projectId]);
 
+  const fetchIpGroups = useCallback(async () => {
+    try {
+      const res = await ipGroupApi.listByProject(projectId, { page: 1, page_size: 100 });
+      setIpGroups(res.data.items || []);
+    } catch (error) {
+      message.error(getErrorMessage(error, '获取IP地址组失败'));
+    }
+  }, [projectId]);
+
   useEffect(() => {
     fetchStrategies();
     fetchConfigGroups();
-  }, [fetchStrategies, fetchConfigGroups]);
+    fetchIpGroups();
+  }, [fetchConfigGroups, fetchIpGroups, fetchStrategies]);
 
   const handleCreate = () => {
     setEditingStrategy(null);
@@ -70,7 +81,12 @@ function ReleaseStrategyList() {
 
   const handleEdit = (record) => {
     setEditingStrategy(record);
-    form.setFieldsValue(record);
+    form.setFieldsValue({
+      ...record,
+      conditions: record.conditions || [],
+      overrides: record.overrides || [],
+      whitelists: record.whitelists || [],
+    });
     setModalVisible(true);
   };
 
@@ -238,6 +254,92 @@ function ReleaseStrategyList() {
           </Form.Item>
           <Form.Item name="rollout_percentage" label="放量比例 (%)" initialValue={100}>
             <InputNumber min={0} max={100} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item label="定向条件">
+            <Form.List name="conditions">
+              {(fields, { add, remove }) => (
+                <Space direction="vertical" style={{ width: '100%' }}>
+                  {fields.map((field) => (
+                    <Space key={field.key} align="baseline" wrap>
+                      <Form.Item {...field} name={[field.name, 'dimension']} rules={[{ required: true }]}>
+                        <Select style={{ width: 170 }} placeholder="维度" options={[
+                          { value: 'brand', label: '设备品牌' }, { value: 'model', label: '设备型号' },
+                          { value: 'os', label: '操作系统' }, { value: 'os_version', label: '系统版本' },
+                          { value: 'app_version', label: '应用版本' }, { value: 'ip_country', label: 'IP国家' },
+                          { value: 'ip_province', label: 'IP省份' }, { value: 'ip_city', label: 'IP城市' },
+                          { value: 'ip_group', label: 'IP地址组' },
+                        ]} />
+                      </Form.Item>
+                      <Form.Item {...field} name={[field.name, 'operator']} rules={[{ required: true }]}>
+                        <Select style={{ width: 110 }} options={['in','not_in','eq','gte','lte','gt','lt'].map((v)=>({value:v,label:v}))} />
+                      </Form.Item>
+                      <Form.Item shouldUpdate noStyle>
+                        {({ getFieldValue }) => {
+                          const dimension = getFieldValue(['conditions', field.name, 'dimension']);
+                          return (
+                            <Form.Item {...field} name={[field.name, 'values']} rules={[{ required: true }]}>
+                              <Select style={{ width: 300 }} mode="tags"
+                                options={dimension === 'ip_group' ? ipGroups.map((item) => ({ value: item.code, label: item.name })) : []}
+                              />
+                            </Form.Item>
+                          );
+                        }}
+                      </Form.Item>
+                      <Button danger onClick={() => remove(field.name)}>删除</Button>
+                    </Space>
+                  ))}
+                  <Button type="dashed" onClick={() => add({ operator: 'in', values: [] })}>添加条件</Button>
+                </Space>
+              )}
+            </Form.List>
+          </Form.Item>
+          <Form.Item label="配置覆盖">
+            <Form.List name="overrides">
+              {(fields, { add, remove }) => (
+                <Space direction="vertical" style={{ width: '100%' }}>
+                  {fields.map((field) => (
+                    <Space key={field.key} align="baseline">
+                      <Form.Item {...field} name={[field.name, 'config_key']} rules={[{ required: true }]}><Input placeholder="配置 Key" /></Form.Item>
+                      <Form.Item {...field} name={[field.name, 'value']} rules={[{ required: true }]}><Input placeholder="配置值" /></Form.Item>
+                      <Button danger onClick={() => remove(field.name)}>删除</Button>
+                    </Space>
+                  ))}
+                  <Button type="dashed" onClick={() => add()}>添加覆盖</Button>
+                </Space>
+              )}
+            </Form.List>
+          </Form.Item>
+          <Form.Item label="白名单">
+            <Form.List name="whitelists">
+              {(fields, { add, remove }) => (
+                <Space direction="vertical" style={{ width: '100%' }}>
+                  {fields.map((field) => (
+                    <Space key={field.key} align="baseline">
+                      <Form.Item {...field} name={[field.name, 'type']} rules={[{ required: true }]}>
+                        <Select style={{ width: 150 }} options={[
+                          { value: 'device_id', label: '设备ID' }, { value: 'ip', label: '精确IP' },
+                          { value: 'ip_cidr', label: 'IP CIDR' }, { value: 'ip_group', label: 'IP地址组' },
+                        ]} />
+                      </Form.Item>
+                      <Form.Item shouldUpdate noStyle>
+                        {({ getFieldValue }) => {
+                          const type = getFieldValue(['whitelists', field.name, 'type']);
+                          return (
+                            <Form.Item {...field} name={[field.name, 'values']} rules={[{ required: true }]}>
+                              <Select style={{ width: 380 }} mode="tags"
+                                options={type === 'ip_group' ? ipGroups.map((item) => ({ value: item.code, label: item.name })) : []}
+                              />
+                            </Form.Item>
+                          );
+                        }}
+                      </Form.Item>
+                      <Button danger onClick={() => remove(field.name)}>删除</Button>
+                    </Space>
+                  ))}
+                  <Button type="dashed" onClick={() => add({ type: 'device_id', values: [] })}>添加白名单</Button>
+                </Space>
+              )}
+            </Form.List>
           </Form.Item>
           <Form.Item name="enabled" label="启用" valuePropName="checked" initialValue={true}>
             <Switch />

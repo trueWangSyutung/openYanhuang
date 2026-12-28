@@ -18,12 +18,14 @@ import (
 	"github.com/yanhuang/yanhuang/internal/handler"
 	"github.com/yanhuang/yanhuang/internal/middleware"
 	"github.com/yanhuang/yanhuang/internal/model"
+	"github.com/yanhuang/yanhuang/internal/observability"
 	"github.com/yanhuang/yanhuang/internal/realtime"
 	"github.com/yanhuang/yanhuang/internal/repository"
 	"github.com/yanhuang/yanhuang/internal/service"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -42,6 +44,16 @@ func validateJWTSecret(cfg *config.Config) {
 	log.Printf("Warning: JWT secret is missing or weak; set YANHUANG_JWT_SECRET to at least 32 characters")
 }
 
+func validateSecurityKey(cfg *config.Config) {
+	if len(cfg.Security.EncryptionKey) >= 32 {
+		return
+	}
+	if strings.EqualFold(cfg.Server.Mode, gin.ReleaseMode) {
+		log.Fatalf("YANHUANG_SECURITY_ENCRYPTION_KEY is required and must be at least 32 characters; set it with openssl rand -base64 32")
+	}
+	slog.Warn("security_encryption_key_missing_or_weak", "recommendation", "configure YANHUANG_SECURITY_ENCRYPTION_KEY in production")
+}
+
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 
@@ -52,6 +64,7 @@ func main() {
 	}
 
 	validateJWTSecret(cfg)
+	validateSecurityKey(cfg)
 
 	switch cfg.Server.Mode {
 	case gin.ReleaseMode, gin.TestMode:
@@ -94,12 +107,40 @@ func main() {
 	hub := realtime.NewHub(c, cfg.Server.AllowedOrigins)
 	defer hub.Close()
 
+	tracingCtx, cancelTracing := context.WithCancel(context.Background())
+	defer cancelTracing()
+	shutdownTracing, err := observability.InitTracing(tracingCtx, cfg.Observability.OTelEndpoint, cfg.Observability.OTelServiceName)
+	if err != nil {
+		slog.Warn("otel_tracing_init_failed", "error", err)
+	}
+	shutdownTracingFn := func() {
+		cancelTracing()
+		shutdownTracing()
+	}
+	defer shutdownTracingFn()
+
+	// 初始化 Prometheus 指标
+	metrics := observability.New()
+
 	// 初始化Service
-	svc := service.New(repo, cfg, c, hub)
+	svc := service.New(repo, cfg, c, hub, metrics)
 
 	// 初始化默认管理员用户与RBAC数据
 	if err := svc.Auth.InitDefaultAdmin(); err != nil {
 		log.Printf("Warning: Failed to init default admin: %v", err)
+	}
+
+	// 启动埋点分区维护任务（补建未来分区并清理过期分区）
+	maintenanceCtx, cancelMaintenance := context.WithCancel(context.Background())
+	defer cancelMaintenance()
+	if err := svc.Device.StartMaintenance(maintenanceCtx); err != nil {
+		log.Printf("Warning: Failed to start telemetry maintenance: %v", err)
+	}
+	if err := svc.ExperimentMetric.StartMaintenance(maintenanceCtx); err != nil {
+		log.Printf("Warning: Failed to start experiment metric maintenance: %v", err)
+	}
+	if err := svc.Approval.StartTimeoutChecker(maintenanceCtx); err != nil {
+		log.Printf("Warning: Failed to start approval timeout checker: %v", err)
 	}
 
 	// 初始化Handler
@@ -113,10 +154,15 @@ func main() {
 
 	// 添加中间件
 	r.Use(middleware.RequestID())
+	r.Use(otelgin.Middleware(cfg.Observability.OTelServiceName))
 	r.Use(middleware.Logger())
 	r.Use(middleware.Recovery())
-	r.Use(middleware.MaxBodySize(4 << 20))
+	r.Use(middleware.MaxBodySize(int64(cfg.Server.MaxBodySizeMB) << 20))
+	r.Use(metrics.Middleware())
 	r.Use(middleware.CORS(cfg.Server.AllowedOrigins))
+	if cfg.Observability.PrometheusEnabled {
+		r.GET("/metrics", observability.Handler())
+	}
 
 	// 注册路由
 	registerRoutes(r, h, svc, db, c)
@@ -154,6 +200,28 @@ func main() {
 
 func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db *gorm.DB, c *cache.Cache) {
 	perm := middleware.RequirePermission
+	projectPerm := func(resource, action string) gin.HandlerFunc {
+		permission := perm(resource, action)
+		projectAccess := middleware.RequireProjectAccess(svc, resource, action)
+		return func(c *gin.Context) {
+			permission(c)
+			if c.IsAborted() {
+				return
+			}
+			projectAccess(c)
+		}
+	}
+	resourcePerm := func(table, param, resource, action string) gin.HandlerFunc {
+		permission := perm(resource, action)
+		resourceAccess := middleware.RequireProjectAccessID(svc.Access, db, table, param, resource, action)
+		return func(c *gin.Context) {
+			permission(c)
+			if c.IsAborted() {
+				return
+			}
+			resourceAccess(c)
+		}
+	}
 
 	// 健康检查
 	r.GET("/health", func(ctx *gin.Context) {
@@ -191,6 +259,7 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 		auth := v1.Group("/auth")
 		{
 			auth.POST("/login", middleware.LoginRateLimit(10, time.Minute), h.Auth.Login)
+			auth.POST("/login/totp", middleware.LoginRateLimit(10, time.Minute), h.Auth.VerifyTOTP)
 			auth.POST("/register", h.Auth.Register)
 		}
 
@@ -201,6 +270,9 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 		{
 			// 当前用户
 			authenticated.GET("/me", h.Auth.GetCurrentUser)
+			authenticated.POST("/me/2fa/setup", h.Auth.SetupTOTP)
+			authenticated.POST("/me/2fa/enable", h.Auth.EnableTOTP)
+			authenticated.DELETE("/me/2fa", h.Auth.DisableTOTP)
 
 			// 概览统计（当前登录用户视角）
 			authenticated.GET("/stats/overview", func(ctx *gin.Context) {
@@ -246,74 +318,92 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 			{
 				projects.POST("", perm("project", "create"), h.Project.Create)
 				projects.GET("", perm("project", "read"), h.Project.List)
-				projects.GET("/:project_id", perm("project", "read"), h.Project.GetByID)
-				projects.PUT("/:project_id", perm("project", "update"), h.Project.Update)
-				projects.DELETE("/:project_id", perm("project", "delete"), h.Project.Delete)
+				projects.GET("/:project_id", projectPerm("project", "read"), h.Project.GetByID)
+				projects.PUT("/:project_id", projectPerm("project", "update"), h.Project.Update)
+				projects.DELETE("/:project_id", projectPerm("project", "delete"), h.Project.Delete)
 
 				// 配置组合
-				projects.GET("/:project_id/config-groups", perm("config_group", "read"), h.ConfigGroup.ListByProject)
-				projects.POST("/:project_id/config-groups", perm("config_group", "create"), h.ConfigGroup.Create)
+				projects.GET("/:project_id/config-groups", projectPerm("config_group", "read"), h.ConfigGroup.ListByProject)
+				projects.POST("/:project_id/config-groups", projectPerm("config_group", "create"), h.ConfigGroup.Create)
 
 				// 配置项
-				projects.GET("/:project_id/config-items", perm("config_item", "read"), h.ConfigItem.ListByProject)
-				projects.POST("/:project_id/config-items", perm("config_item", "create"), h.ConfigItem.Create)
+				projects.GET("/:project_id/config-items", projectPerm("config_item", "read"), h.ConfigItem.ListByProject)
+				projects.POST("/:project_id/config-items", projectPerm("config_item", "create"), h.ConfigItem.Create)
 
 				// 放量策略
-				projects.GET("/:project_id/release-strategies", perm("release_strategy", "read"), h.ReleaseStrategy.ListByProject)
-				projects.POST("/:project_id/release-strategies", perm("release_strategy", "create"), h.ReleaseStrategy.Create)
+				projects.GET("/:project_id/release-strategies", projectPerm("release_strategy", "read"), h.ReleaseStrategy.ListByProject)
+				projects.POST("/:project_id/release-strategies", projectPerm("release_strategy", "create"), h.ReleaseStrategy.Create)
 
 				// 实验
-				projects.GET("/:project_id/experiments", perm("experiment", "read"), h.Experiment.ListByProject)
-				projects.POST("/:project_id/experiments", perm("experiment", "create"), h.Experiment.Create)
+				projects.GET("/:project_id/experiments", projectPerm("experiment", "read"), h.Experiment.ListByProject)
+				projects.POST("/:project_id/experiments", projectPerm("experiment", "create"), h.Experiment.Create)
 
 				// 应用
-				projects.GET("/:project_id/apps", perm("app", "read"), h.App.ListByProject)
+				projects.GET("/:project_id/apps", projectPerm("app", "read"), h.App.ListByProject)
 
 				// 审批单
-				projects.GET("/:project_id/approvals", perm("approval", "read"), h.Approval.ListTicketsByProject)
+				projects.GET("/:project_id/approvals", projectPerm("approval", "read"), h.Approval.ListTicketsByProject)
+
+				// 环境管理
+				projects.POST("/:project_id/environments", projectPerm("environment", "create"), h.Environment.Create)
+				projects.GET("/:project_id/environments", projectPerm("environment", "read"), h.Environment.List)
+				projects.POST("/:project_id/environments/sync", projectPerm("environment", "sync"), h.Environment.Sync)
+
+				// IP 地址组
+				projects.POST("/:project_id/ip-groups", projectPerm("ip_group", "create"), h.IPGroup.Create)
+				projects.GET("/:project_id/ip-groups", projectPerm("ip_group", "read"), h.IPGroup.List)
+
+				// 审批规则与通知渠道
+				projects.POST("/:project_id/approval-rules", projectPerm("approval_rule", "create"), h.ApprovalRule.Create)
+				projects.GET("/:project_id/approval-rules", projectPerm("approval_rule", "read"), h.ApprovalRule.List)
+				projects.POST("/:project_id/notification-channels", projectPerm("notification", "create"), h.Notification.Create)
+				projects.GET("/:project_id/notification-channels", projectPerm("notification", "read"), h.Notification.List)
 			}
 
 			// 配置组合详情
 			configGroups := authenticated.Group("/config-groups")
 			{
-				configGroups.GET("/:group_id", perm("config_group", "read"), h.ConfigGroup.GetByID)
-				configGroups.PUT("/:group_id", perm("config_group", "update"), h.ConfigGroup.Update)
-				configGroups.DELETE("/:group_id", perm("config_group", "delete"), h.ConfigGroup.Delete)
+				configGroups.GET("/:group_id", resourcePerm("config_groups", "group_id", "config_group", "read"), h.ConfigGroup.GetByID)
+				configGroups.PUT("/:group_id", resourcePerm("config_groups", "group_id", "config_group", "update"), h.ConfigGroup.Update)
+				configGroups.DELETE("/:group_id", resourcePerm("config_groups", "group_id", "config_group", "delete"), h.ConfigGroup.Delete)
 
 				// 配置项
-				configGroups.GET("/:group_id/config-items", perm("config_item", "read"), h.ConfigItem.ListByGroup)
-				configGroups.POST("/:group_id/config-items", perm("config_item", "create"), h.ConfigItem.Create)
+				configGroups.GET("/:group_id/config-items", resourcePerm("config_groups", "group_id", "config_item", "read"), h.ConfigItem.ListByGroup)
+				configGroups.POST("/:group_id/config-items", resourcePerm("config_groups", "group_id", "config_item", "create"), h.ConfigItem.Create)
 			}
 
 			// 配置项详情
 			configItems := authenticated.Group("/config-items")
 			{
-				configItems.GET("/:id", perm("config_item", "read"), h.ConfigItem.GetByID)
-				configItems.PUT("/:id", perm("config_item", "update"), h.ConfigItem.Update)
-				configItems.DELETE("/:id", perm("config_item", "delete"), h.ConfigItem.Delete)
-				configItems.GET("/:id/versions", perm("config_item", "read"), h.ConfigItem.GetVersions)
-				configItems.POST("/:id/rollback", perm("config_item", "rollback"), h.ConfigItem.Rollback)
+				configItems.GET("/:id", resourcePerm("config_items", "id", "config_item", "read"), h.ConfigItem.GetByID)
+				configItems.PUT("/:id", resourcePerm("config_items", "id", "config_item", "update"), h.ConfigItem.Update)
+				configItems.DELETE("/:id", resourcePerm("config_items", "id", "config_item", "delete"), h.ConfigItem.Delete)
+				configItems.GET("/:id/versions", resourcePerm("config_items", "id", "config_item", "read"), h.ConfigItem.GetVersions)
+				configItems.POST("/:id/rollback", resourcePerm("config_items", "id", "config_item", "rollback"), h.ConfigItem.Rollback)
+				configItems.POST("/:id/publish", resourcePerm("config_items", "id", "config_item", "publish"), h.ConfigItem.Publish)
+				configItems.POST("/:id/archive", resourcePerm("config_items", "id", "config_item", "archive"), h.ConfigItem.Archive)
 			}
 
 			// 放量策略详情
 			releaseStrategies := authenticated.Group("/release-strategies")
 			{
-				releaseStrategies.GET("/:id", perm("release_strategy", "read"), h.ReleaseStrategy.GetByID)
-				releaseStrategies.PUT("/:id", perm("release_strategy", "update"), h.ReleaseStrategy.Update)
-				releaseStrategies.DELETE("/:id", perm("release_strategy", "delete"), h.ReleaseStrategy.Delete)
+				releaseStrategies.GET("/:id", resourcePerm("release_strategies", "id", "release_strategy", "read"), h.ReleaseStrategy.GetByID)
+				releaseStrategies.PUT("/:id", resourcePerm("release_strategies", "id", "release_strategy", "update"), h.ReleaseStrategy.Update)
+				releaseStrategies.DELETE("/:id", resourcePerm("release_strategies", "id", "release_strategy", "delete"), h.ReleaseStrategy.Delete)
 			}
 
 			// 实验详情
 			experiments := authenticated.Group("/experiments")
 			{
-				experiments.GET("/:id", perm("experiment", "read"), h.Experiment.GetByID)
-				experiments.PUT("/:id", perm("experiment", "manage"), h.Experiment.Update)
-				experiments.DELETE("/:id", perm("experiment", "manage"), h.Experiment.Delete)
-				experiments.POST("/:id/start", perm("experiment", "manage"), h.Experiment.Start)
-				experiments.POST("/:id/pause", perm("experiment", "manage"), h.Experiment.Pause)
-				experiments.POST("/:id/resume", perm("experiment", "manage"), h.Experiment.Resume)
-				experiments.POST("/:id/terminate", perm("experiment", "manage"), h.Experiment.Terminate)
-				experiments.POST("/:id/conclude", perm("experiment", "manage"), h.Experiment.Conclude)
+				experiments.GET("/:id", resourcePerm("experiments", "id", "experiment", "read"), h.Experiment.GetByID)
+				experiments.PUT("/:id", resourcePerm("experiments", "id", "experiment", "manage"), h.Experiment.Update)
+				experiments.DELETE("/:id", resourcePerm("experiments", "id", "experiment", "manage"), h.Experiment.Delete)
+				experiments.POST("/:id/start", resourcePerm("experiments", "id", "experiment", "manage"), h.Experiment.Start)
+				experiments.POST("/:id/pause", resourcePerm("experiments", "id", "experiment", "manage"), h.Experiment.Pause)
+				experiments.POST("/:id/resume", resourcePerm("experiments", "id", "experiment", "manage"), h.Experiment.Resume)
+				experiments.POST("/:id/terminate", resourcePerm("experiments", "id", "experiment", "manage"), h.Experiment.Terminate)
+				experiments.POST("/:id/conclude", resourcePerm("experiments", "id", "experiment", "manage"), h.Experiment.Conclude)
+				experiments.GET("/:id/metrics/dashboard", resourcePerm("experiments", "id", "experiment", "read"), h.ExperimentMetric.Dashboard)
 			}
 
 			// 审批单详情
@@ -322,11 +412,11 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				approvals.POST("", perm("approval", "create"), h.Approval.CreateTicket)
 				approvals.GET("/my", h.Approval.ListMyTickets)
 				approvals.GET("/pending", perm("approval", "read"), h.Approval.ListPendingTickets)
-				approvals.GET("/:id", perm("approval", "read"), h.Approval.GetTicketByID)
-				approvals.POST("/:id/approve", perm("approval", "approve"), h.Approval.Approve)
-				approvals.POST("/:id/reject", perm("approval", "reject"), h.Approval.Reject)
-				approvals.POST("/:id/comment", h.Approval.Comment)
-				approvals.POST("/:id/cancel", h.Approval.Cancel)
+				approvals.GET("/:id", resourcePerm("approval_tickets", "id", "approval", "read"), h.Approval.GetTicketByID)
+				approvals.POST("/:id/approve", resourcePerm("approval_tickets", "id", "approval", "approve"), h.Approval.Approve)
+				approvals.POST("/:id/reject", resourcePerm("approval_tickets", "id", "approval", "reject"), h.Approval.Reject)
+				approvals.POST("/:id/comment", resourcePerm("approval_tickets", "id", "approval", "read"), h.Approval.Comment)
+				approvals.POST("/:id/cancel", resourcePerm("approval_tickets", "id", "approval", "read"), h.Approval.Cancel)
 			}
 
 			// 用户管理
@@ -347,12 +437,62 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 			apps := authenticated.Group("/apps")
 			{
 				apps.POST("", perm("app", "create"), h.App.Create)
-				apps.GET("/:id", perm("app", "read"), h.App.GetByID)
-				apps.PUT("/:id", perm("app", "update"), h.App.Update)
-				apps.DELETE("/:id", perm("app", "delete"), h.App.Delete)
-				apps.POST("/:id/regenerate-key", perm("app", "update"), h.App.RegenerateAppKey)
-				apps.POST("/:id/status", perm("app", "update"), h.App.UpdateStatus)
+				apps.GET("/:id", resourcePerm("apps", "id", "app", "read"), h.App.GetByID)
+				apps.PUT("/:id", resourcePerm("apps", "id", "app", "update"), h.App.Update)
+				apps.DELETE("/:id", resourcePerm("apps", "id", "app", "delete"), h.App.Delete)
+				apps.POST("/:id/regenerate-key", resourcePerm("apps", "id", "app", "update"), h.App.RegenerateAppKey)
+				apps.POST("/:id/status", resourcePerm("apps", "id", "app", "update"), h.App.UpdateStatus)
 			}
+
+			// 设备管理与指标
+			devices := authenticated.Group("/devices")
+			{
+				devices.GET("", perm("device", "read"), h.Device.List)
+				devices.GET("/stats", perm("device", "read"), h.Device.Stats)
+				devices.GET("/:id", resourcePerm("devices", "id", "device", "read"), h.Device.GetByID)
+				devices.POST("/:id/status", resourcePerm("devices", "id", "device", "update"), h.Device.UpdateStatus)
+				devices.DELETE("/:id", resourcePerm("devices", "id", "device", "delete"), h.Device.Delete)
+			}
+
+			deviceEvents := authenticated.Group("/device-events")
+			{
+				deviceEvents.GET("", perm("device_event", "read"), h.Device.ListEvents)
+				deviceEvents.GET("/:id", resourcePerm("device_events", "id", "device_event", "read"), h.Device.GetEvent)
+			}
+
+			// 环境详情
+			environments := authenticated.Group("/environments")
+			{
+				environments.GET("/:environment_id", resourcePerm("environments", "environment_id", "environment", "read"), h.Environment.GetByID)
+				environments.PUT("/:environment_id", resourcePerm("environments", "environment_id", "environment", "update"), h.Environment.Update)
+				environments.DELETE("/:environment_id", resourcePerm("environments", "environment_id", "environment", "delete"), h.Environment.Delete)
+			}
+
+			// IP 地址组详情
+			ipGroups := authenticated.Group("/ip-groups")
+			{
+				ipGroups.GET("/:group_id", resourcePerm("ip_groups", "group_id", "ip_group", "read"), h.IPGroup.GetByID)
+				ipGroups.PUT("/:group_id", resourcePerm("ip_groups", "group_id", "ip_group", "update"), h.IPGroup.Update)
+				ipGroups.DELETE("/:group_id", resourcePerm("ip_groups", "group_id", "ip_group", "delete"), h.IPGroup.Delete)
+			}
+
+			// 审批规则详情
+			approvalRules := authenticated.Group("/approval-rules")
+			{
+				approvalRules.GET("/:rule_id", resourcePerm("approval_rules", "rule_id", "approval_rule", "read"), h.ApprovalRule.GetByID)
+				approvalRules.PUT("/:rule_id", resourcePerm("approval_rules", "rule_id", "approval_rule", "update"), h.ApprovalRule.Update)
+				approvalRules.DELETE("/:rule_id", resourcePerm("approval_rules", "rule_id", "approval_rule", "delete"), h.ApprovalRule.Delete)
+			}
+
+			// 通知渠道详情
+			notificationChannels := authenticated.Group("/notification-channels")
+			{
+				notificationChannels.GET("/:channel_id", resourcePerm("notification_channels", "channel_id", "notification", "read"), h.Notification.GetByID)
+				notificationChannels.PUT("/:channel_id", resourcePerm("notification_channels", "channel_id", "notification", "update"), h.Notification.Update)
+				notificationChannels.DELETE("/:channel_id", resourcePerm("notification_channels", "channel_id", "notification", "delete"), h.Notification.Delete)
+				notificationChannels.POST("/:channel_id/test", resourcePerm("notification_channels", "channel_id", "notification", "test"), h.Notification.Test)
+			}
+
 		}
 
 		// 客户端配置获取（不需要认证，使用App Key）
@@ -360,6 +500,20 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 		{
 			configs.GET("/:project_id/:environment", h.Config.GetConfig)
 			configs.GET("/:project_id/:environment/:group_code", h.Config.GetGroupConfig)
+		}
+
+		// 客户端设备注册与埋点上报（不需要JWT，使用App Key + 包名校验）
+		clientDevice := v1.Group("/device")
+		{
+			clientDevice.POST("/:project_id/:environment/register", h.Device.Register)
+			clientDevice.POST("/:project_id/:environment/heartbeat", h.Device.Heartbeat)
+			clientDevice.POST("/:project_id/:environment/events", h.Device.ReportEvents)
+		}
+
+		// 客户端实验指标上报（不需要JWT，使用App Key + 包名校验）
+		clientMetrics := v1.Group("/metrics")
+		{
+			clientMetrics.POST("/experiments/:experiment_id/reports", h.ExperimentMetric.Report)
 		}
 
 		// WebSocket配置变更推送

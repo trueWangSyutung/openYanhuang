@@ -5,7 +5,7 @@
 > **文档状态**：初稿
 > **项目代号**：炎黄 (YanHuang)
 
-> **实现状态说明（2026-12-28）**：本 PRD 包含 MVP 之后的规划能力，当前代码仅实现其中一部分。已实现能力与规划中能力清单见 [README.md](README.md) 的“实现状态与规划中能力”。实际接口路径、请求字段与认证方式以 [docs/API.md](docs/API.md) 为准：管理端 API 位于 `/api/v1/...`（无 `/admin` 前缀），健康检查为 `GET /health`，WebSocket 路径为 `/api/v1/ws/configs/{project_id}/{environment}`，前端当前实现语言为 JavaScript。
+> **实现状态说明（2026-12-28）**：本 PRD 包含 MVP 之后的规划能力。当前已实现配置管理、放量策略、AB 实验与指标看板、审批规则/超时/多渠道通知、设备注册与埋点、MaxMind IP 地理定向、环境实体与跨环境同步、多租户项目归属校验、TOTP 2FA、AES-GCM Secret 加密、Prometheus/OpenTelemetry 和 Kubernetes 前后端清单。已实现能力、边界与限制见 [README.md](README.md) 的“实现状态与限制”，协议见 [docs/API.md](docs/API.md)，部署见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。管理端 API 位于 `/api/v1/...`（无 `/admin` 前缀），健康检查为 `GET /health`，Prometheus 为 `GET /metrics`，WebSocket 路径为 `/api/v1/ws/configs/{project_id}/{environment}`，当前管理端实现语言仍为 JavaScript + React 18 + Ant Design 5。
 
 ---
 

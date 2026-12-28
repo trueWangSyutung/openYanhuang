@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/yanhuang/yanhuang/internal/model"
 	"gorm.io/gorm"
@@ -16,8 +18,11 @@ type ApprovalRepository interface {
 	ListTicketsByProject(projectID uuid.UUID, status string, page, pageSize int) ([]model.ApprovalTicket, int64, error)
 	ListTicketsBySubmitter(submitterID uuid.UUID, page, pageSize int) ([]model.ApprovalTicket, int64, error)
 	ListTicketsByApprover(approverID uuid.UUID, page, pageSize int) ([]model.ApprovalTicket, int64, error)
+	ListExpiredPending(before time.Time, page, pageSize int) ([]model.ApprovalTicket, error)
 	CreateRecord(record *model.ApprovalRecord) error
 	ListRecordsByTicket(ticketID uuid.UUID) ([]model.ApprovalRecord, error)
+	CreateNotificationLog(log *model.ApprovalNotificationLog) error
+	ListNotificationLogs(ticketID uuid.UUID) ([]model.ApprovalNotificationLog, error)
 }
 
 type approvalRepository struct {
@@ -107,6 +112,26 @@ func (r *approvalRepository) ListTicketsByApprover(approverID uuid.UUID, page, p
 	return tickets, total, nil
 }
 
+func (r *approvalRepository) ListExpiredPending(before time.Time, page, pageSize int) ([]model.ApprovalTicket, error) {
+	var tickets []model.ApprovalTicket
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 100
+	}
+	if pageSize > 500 {
+		pageSize = 500
+	}
+	err := r.db.Preload("Records").
+		Where("status = ? AND created_at <= ?", "pending", before).
+		Order("created_at ASC").
+		Offset((page - 1) * pageSize).
+		Limit(pageSize).
+		Find(&tickets).Error
+	return tickets, err
+}
+
 func (r *approvalRepository) CreateRecord(record *model.ApprovalRecord) error {
 	return r.db.Create(record).Error
 }
@@ -118,4 +143,14 @@ func (r *approvalRepository) ListRecordsByTicket(ticketID uuid.UUID) ([]model.Ap
 		return nil, err
 	}
 	return records, nil
+}
+
+func (r *approvalRepository) CreateNotificationLog(log *model.ApprovalNotificationLog) error {
+	return r.db.Create(log).Error
+}
+
+func (r *approvalRepository) ListNotificationLogs(ticketID uuid.UUID) ([]model.ApprovalNotificationLog, error) {
+	var logs []model.ApprovalNotificationLog
+	err := r.db.Where("ticket_id = ?", ticketID).Order("created_at DESC").Find(&logs).Error
+	return logs, err
 }

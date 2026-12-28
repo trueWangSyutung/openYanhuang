@@ -2,6 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Tabs, Typography, Descriptions, Button, Space, Spin, message } from 'antd';
 import {
+  ApiOutlined,
+  ClusterOutlined,
+  GlobalOutlined,
   SettingOutlined,
   ExperimentOutlined,
   SlidersOutlined,
@@ -104,6 +107,45 @@ function ProjectDetail() {
             onClick={() => navigate(`/projects/${id}/apps`)}
           >
             管理应用
+          </Button>
+        </div>
+      ),
+    },
+    {
+      key: 'devices',
+      icon: <ApiOutlined />,
+      label: '设备与埋点',
+      children: (
+        <div>
+          <Button
+            type="primary"
+            onClick={() => navigate(`/devices?project_id=${id}`)}
+          >
+            查看设备注册、存活与埋点指标
+          </Button>
+        </div>
+      ),
+    },
+    {
+      key: 'environments',
+      icon: <GlobalOutlined />,
+      label: '环境管理',
+      children: (
+        <div>
+          <Button type="primary" onClick={() => navigate('/environments')}>
+            管理项目环境
+          </Button>
+        </div>
+      ),
+    },
+    {
+      key: 'ip-groups',
+      icon: <ClusterOutlined />,
+      label: 'IP 地址组',
+      children: (
+        <div>
+          <Button type="primary" onClick={() => navigate('/ip-groups')}>
+            管理 IP 地址组
           </Button>
         </div>
       ),

@@ -69,10 +69,20 @@ func (h *webSocketHandler) HandleWebSocket(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
 		return
 	}
+	if h.svc.Access != nil {
+		if err := h.svc.Access.EnsureProject(user, projectID, "config_item", "read"); err != nil {
+			c.JSON(http.StatusForbidden, gin.H{"error": "project access denied"})
+			return
+		}
+	}
 	if h.hub == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "websocket service unavailable"})
 		return
 	}
 
+	if h.svc.Metrics != nil {
+		h.svc.Metrics.WebSocketClients.Inc()
+		defer h.svc.Metrics.WebSocketClients.Dec()
+	}
 	_ = h.hub.Serve(c, projectID, environment)
 }

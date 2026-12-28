@@ -92,6 +92,7 @@ if [ ! -f "/etc/${APP_NAME}/config.yaml" ]; then
 server:
   port: 8080
   mode: release
+  max_body_size_mb: 20
 
 database:
   dsn: "host=127.0.0.1 user=yanhuang password=YOUR_PASSWORD dbname=yanhuang port=5432 sslmode=disable TimeZone=Asia/Shanghai"
@@ -104,6 +105,24 @@ redis:
 jwt:
   secret: "$(openssl rand -hex 32)"
   expiration: 24
+
+security:
+  encryption_key: "$(openssl rand -base64 32)"
+
+geoip:
+  database_path: "/var/lib/yanhuang/geoip.mmdb"
+  cache_ttl: 300
+
+observability:
+  prometheus_enabled: true
+  otel_endpoint: ""
+  otel_service_name: yanhuang-api
+
+telemetry:
+  online_threshold_minutes: 5
+  event_retention_days: 90
+  max_event_value_bytes: 10485760
+  max_events_per_batch: 100
 EOF
     echo -e "${GREEN}配置文件已创建: /etc/${APP_NAME}/config.yaml${NC}"
     echo -e "${YELLOW}请根据实际情况修改配置文件${NC}"

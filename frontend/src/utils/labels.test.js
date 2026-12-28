@@ -1,4 +1,10 @@
-import { ENV_LABELS, VALUE_TYPE_LABELS, getErrorMessage } from './labels';
+import {
+  DEVICE_STATUS_COLORS,
+  DEVICE_STATUS_LABELS,
+  ENV_LABELS,
+  VALUE_TYPE_LABELS,
+  getErrorMessage,
+} from './labels';
 
 describe('getErrorMessage', () => {
   test('prefers backend error field', () => {
@@ -22,5 +28,7 @@ describe('label mappings', () => {
     expect(ENV_LABELS.production).toBe('生产环境');
     expect(ENV_LABELS.dev).toBe('开发环境');
     expect(VALUE_TYPE_LABELS.boolean).toBe('布尔型');
+    expect(DEVICE_STATUS_LABELS.registered).toBe('已注册');
+    expect(DEVICE_STATUS_COLORS.disabled).toBe('red');
   });
 });

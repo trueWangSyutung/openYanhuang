@@ -19,6 +19,8 @@ type ConfigItemHandler interface {
 	Delete(c *gin.Context)
 	GetVersions(c *gin.Context)
 	Rollback(c *gin.Context)
+	Publish(c *gin.Context)
+	Archive(c *gin.Context)
 }
 
 type configItemHandler struct {
@@ -330,4 +332,34 @@ func (h *configItemHandler) Rollback(c *gin.Context) {
 		"code": 0,
 		"data": item,
 	})
+}
+
+func (h *configItemHandler) Publish(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+	resultID := currentUserID(c)
+	item, err := h.svc.ConfigItem.Publish(id, resultID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": item})
+}
+
+func (h *configItemHandler) Archive(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+	resultID := currentUserID(c)
+	item, err := h.svc.ConfigItem.Archive(id, resultID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": item})
 }

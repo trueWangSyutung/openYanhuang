@@ -13,6 +13,10 @@ import (
 // AuthHandler 认证处理器接口
 type AuthHandler interface {
 	Login(c *gin.Context)
+	VerifyTOTP(c *gin.Context)
+	SetupTOTP(c *gin.Context)
+	EnableTOTP(c *gin.Context)
+	DisableTOTP(c *gin.Context)
 	Register(c *gin.Context)
 	GetCurrentUser(c *gin.Context)
 }
@@ -50,15 +54,17 @@ func (h *authHandler) Login(c *gin.Context) {
 		return
 	}
 
-	if userID, err := uuid.Parse(loginResp.UserID); err == nil {
-		_ = h.svc.AuditLog.Create(&model.AuditLog{
-			ActorID:      userID,
-			Action:       "login",
-			ResourceType: "user",
-			ResourceID:   userID,
-			IPAddress:    c.ClientIP(),
-			UserAgent:    c.Request.UserAgent(),
-		})
+	if loginResp.Token != "" {
+		if userID, err := uuid.Parse(loginResp.UserID); err == nil {
+			_ = h.svc.AuditLog.Create(&model.AuditLog{
+				ActorID:      userID,
+				Action:       "login",
+				ResourceType: "user",
+				ResourceID:   userID,
+				IPAddress:    c.ClientIP(),
+				UserAgent:    c.Request.UserAgent(),
+			})
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -67,6 +73,8 @@ func (h *authHandler) Login(c *gin.Context) {
 			"token":                 loginResp.Token,
 			"user_id":               loginResp.UserID,
 			"force_change_password": loginResp.ForceChangePassword,
+			"requires_two_factor":   loginResp.RequiresTwoFactor,
+			"challenge_id":          loginResp.ChallengeID,
 		},
 	})
 }
@@ -96,6 +104,94 @@ func (h *authHandler) Register(c *gin.Context) {
 			"email":    user.Email,
 		},
 	})
+}
+
+func (h *authHandler) VerifyTOTP(c *gin.Context) {
+	var req struct {
+		ChallengeID string `json:"challenge_id" binding:"required"`
+		Code        string `json:"code" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	loginResp, err := h.svc.Auth.VerifyTOTP(req.ChallengeID, req.Code)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
+		"token": loginResp.Token, "user_id": loginResp.UserID, "force_change_password": loginResp.ForceChangePassword,
+	}})
+}
+
+func (h *authHandler) SetupTOTP(c *gin.Context) {
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	id, ok := userID.(uuid.UUID)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	setup, err := h.svc.Auth.SetupTOTP(id)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": setup})
+}
+
+func (h *authHandler) EnableTOTP(c *gin.Context) {
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	id, ok := userID.(uuid.UUID)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	var req struct {
+		Code string `json:"code" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if _, err := h.svc.Auth.EnableTOTP(id, req.Code); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "two-factor authentication enabled"})
+}
+
+func (h *authHandler) DisableTOTP(c *gin.Context) {
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	id, ok := userID.(uuid.UUID)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	var req struct {
+		Password string `json:"password" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if _, err := h.svc.Auth.DisableTOTP(id, req.Password); err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "two-factor authentication disabled"})
 }
 
 func (h *authHandler) GetCurrentUser(c *gin.Context) {
