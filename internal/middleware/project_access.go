@@ -14,7 +14,6 @@ import (
 func RequireProjectAccess(svc *service.Service, resource, action string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if svc == nil || svc.Access == nil {
-			c.Next()
 			return
 		}
 		projectID, err := uuid.Parse(c.Param("project_id"))
@@ -29,7 +28,6 @@ func RequireProjectAccess(svc *service.Service, resource, action string) gin.Han
 			c.Abort()
 			return
 		}
-		c.Next()
 	}
 }
 
@@ -37,12 +35,10 @@ func RequireProjectAccess(svc *service.Service, resource, action string) gin.Han
 func RequireProjectOwner(svc *service.Service, resource, action string, lookup func(*gin.Context) (uuid.UUID, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if svc == nil || svc.Access == nil {
-			c.Next()
 			return
 		}
 		projectID, err := lookup(c)
 		if err != nil {
-			c.Next()
 			return
 		}
 		if err := svc.Access.EnsureProject(getUser(c), projectID, resource, action); err != nil {
@@ -50,7 +46,6 @@ func RequireProjectOwner(svc *service.Service, resource, action string, lookup f
 			c.Abort()
 			return
 		}
-		c.Next()
 	}
 }
 
@@ -58,7 +53,6 @@ func RequireProjectOwner(svc *service.Service, resource, action string, lookup f
 func RequireProjectAccessID(access service.AccessService, db *gorm.DB, table, param, resource, action string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if access == nil || db == nil {
-			c.Next()
 			return
 		}
 		id, err := uuid.Parse(c.Param(param))
@@ -78,7 +72,6 @@ func RequireProjectAccessID(access service.AccessService, db *gorm.DB, table, pa
 			c.Abort()
 			return
 		}
-		c.Next()
 	}
 }
 

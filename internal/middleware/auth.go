@@ -93,6 +93,5 @@ func RequirePermission(resource, action string) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		c.Next()
 	}
 }
