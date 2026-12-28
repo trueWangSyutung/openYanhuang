@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
     }
 
     private void restore() {
-        serverUrl.setText(preferences.getString("server_url", "http://10.0.2.2:8080"));
+        serverUrl.setText(preferences.getString("server_url", "http://43.155.171.192"));
         projectId.setText(preferences.getString("project_id", ""));
         environment.setText(preferences.getString("environment", "production"));
         groupCode.setText(preferences.getString("group_code", ""));

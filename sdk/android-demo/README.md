@@ -40,8 +40,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 配置
 
-- 默认 Server：`http://10.0.2.2:8080`（Android 模拟器访问宿主机）
-- 真机测试时改为服务器 LAN 地址，并使用 HTTPS；Android 默认禁止明文 HTTP
+- 默认 Server：`http://43.155.171.192`（使用服务器上现有端口 80 的 API/WebSocket 代理）
+- Android 模拟器连接宿主机本地服务时可改为 `http://10.0.2.2:9000`
+- 真机通过公网部署地址使用时保持默认值，并确保设备允许目标网络；生产环境建议使用 HTTPS
 - 填写管理后台创建项目后得到的 Project ID、Environment、App Key、Package Name
 - 首次点击“授权”，同意后才允许 SDK 请求接口
 - 点击“分组”会缓存命中的 experiment/variant，用于后续“实验指标”
