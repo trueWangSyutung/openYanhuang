@@ -79,10 +79,15 @@ sdk/android/src/main/java/com/yanhuang/sdk
 sdk/android-demo/
 ├── settings.gradle
 ├── app/build.gradle
-└── app/src/main/java/com/yanhuang/sdk/demo/MainActivity.java
+└── app/src/main/java/com/yanhuang/sdk/demo/
+    ├── DemoApplication.kt
+    ├── DemoViewModel.kt
+    ├── MainActivity.kt
+    ├── data/
+    └── ui/
 ```
 
-Demo 使用已构建的 SDK AAR，覆盖隐私授权、实时 DeviceProfile、配置拉取、AB 分组、设备注册、心跳、KV 事件与实验指标上报。
+Demo 采用 Kotlin + Jetpack Compose + Material 3，以商城业务为场景，覆盖隐私授权、实时设备档案、远程配置、AB 变体、商品浏览、加购、订单转化、KV 埋点和实验指标上报。
 
 ## 发布产物
 

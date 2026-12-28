@@ -1,3 +1,5 @@
 -keep class com.yanhuang.sdk.** { *; }
+-keep class com.yanhuang.sdk.demo.** { *; }
 -dontwarn okhttp3.**
 -dontwarn okio.**
+-keep class androidx.compose.** { *; }
