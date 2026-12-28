@@ -70,6 +70,12 @@ const menuItems = [
     requires: ['approval_rule', 'read'],
   },
   {
+    key: '/sub-users',
+    icon: <SafetyCertificateOutlined />,
+    label: '子用户权限',
+    requires: ['role', 'read'],
+  },
+  {
     key: '/approvals',
     icon: <AuditOutlined />,
     label: '审批中心',
@@ -89,6 +95,7 @@ function selectedMenuKey(pathname) {
   if (pathname.startsWith('/environments')) return '/environments';
   if (pathname.startsWith('/ip-groups')) return '/ip-groups';
   if (pathname.startsWith('/platform-settings')) return '/platform-settings';
+  if (pathname.startsWith('/sub-users')) return '/sub-users';
   if (pathname.startsWith('/approvals')) return '/approvals';
   if (pathname.startsWith('/users')) return '/users';
   return '/';

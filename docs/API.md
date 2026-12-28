@@ -27,6 +27,7 @@
 17. [审批规则、超时与通知渠道](#17-审批规则超时与通知渠道)
 18. [实验指标看板与胜出推荐](#18-实验指标看板与胜出推荐)
 19. [安全、可观测性与运维接口](#19-安全可观测性与运维接口)
+20. [子用户与自定义角色权限](#20-子用户与自定义角色权限)
 
 ---
 
@@ -2117,6 +2118,66 @@ YANHUANG_SECURITY_ENCRYPTION_KEY='<32 字节密钥的 base64 编码>'
 ```
 
 用于加密通知渠道配置、TOTP Secret 与应用 AppSecret。旧明文 AppSecret 在认证流程中保持兼容；创建或轮换密钥后会自动转为密文存储。
+
+## 20. 子用户与自定义角色权限
+
+### 20.1 权限与角色目录
+
+| 端点 | 方法 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| `/permissions` | GET | `role:read` | 返回可分配的资源/操作权限 |
+| `/roles` | GET | `role:read` | 返回系统角色和自定义角色及其权限 |
+| `/roles` | POST | `role:create` | 创建自定义角色 |
+| `/roles/{id}` | PUT | `role:update` | 更新自定义角色权限 |
+| `/roles/{id}` | DELETE | `role:delete` | 删除自定义角色 |
+
+请求示例：
+
+```json
+{
+  "name": "实验观察员",
+  "code": "experiment_viewer",
+  "description": "只查看实验和设备指标",
+  "permissions": [
+    "project:read",
+    "experiment:read",
+    "device:read",
+    "device_event:read"
+  ]
+}
+```
+
+限制：
+
+- `super_admin`、`admin`、`config_manager`、`developer`、`auditor`、`viewer` 为系统角色，不可编辑或删除。
+- 非超级管理员不能授予通配权限，也不能授予自己未持有的权限。
+- 不能通过批量分配移除最后一个全局 `super_admin`。
+
+### 20.2 批量分配子用户角色
+
+**PUT** `/users/{user_id}/roles`
+
+权限：`user:manage`
+
+```json
+{
+  "assignments": [
+    {
+      "role_id": "role-uuid",
+      "project_id": "project-uuid"
+    },
+    {
+      "role_id": "auditor-role-uuid"
+    }
+  ]
+}
+```
+
+- `project_id` 存在：只授予该项目的角色权限。
+- `project_id` 缺失：授予全局角色。
+- 接口采用全量替换语义，提交前应在管理端展示当前全局/项目角色。
+
+管理端“子用户权限”页面会同时管理子用户、项目角色和自定义角色权限集。
 
 ## 附录
 

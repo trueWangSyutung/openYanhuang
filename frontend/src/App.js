@@ -13,6 +13,7 @@ import ReleaseStrategyList from './pages/ReleaseStrategyList';
 import ExperimentList from './pages/ExperimentList';
 import ApprovalList from './pages/ApprovalList';
 import UserList from './pages/UserList';
+import SubUserPermissions from './pages/SubUserPermissions';
 import AppList from './pages/AppList';
 import DeviceList from './pages/DeviceList';
 import EnvironmentList from './pages/EnvironmentList';
@@ -56,6 +57,7 @@ function App() {
             <Route path="experiments/:id/metrics" element={<ExperimentMetricsDashboard />} />
             <Route path="approvals" element={<ApprovalList />} />
             <Route path="users" element={<UserList />} />
+            <Route path="sub-users" element={<SubUserPermissions />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

@@ -18,6 +18,7 @@ type UserRepository interface {
 	List(page, pageSize int) ([]model.User, int64, error)
 	AddRole(userID, roleID uuid.UUID, projectID *uuid.UUID) error
 	RemoveRole(userID, roleID uuid.UUID, projectID *uuid.UUID) error
+	RemoveAllRoles(userID uuid.UUID) error
 	GetUserRoles(userID uuid.UUID) ([]model.Role, error)
 	CountByRole(code string) (int64, error)
 }
@@ -150,6 +151,10 @@ func (r *userRepository) RemoveRole(userID, roleID uuid.UUID, projectID *uuid.UU
 		query = query.Where("project_id = ?", *projectID)
 	}
 	return query.Delete(&model.UserRole{}).Error
+}
+
+func (r *userRepository) RemoveAllRoles(userID uuid.UUID) error {
+	return r.db.Where("user_id = ?", userID).Delete(&model.UserRole{}).Error
 }
 
 func (r *userRepository) GetUserRoles(userID uuid.UUID) ([]model.Role, error) {

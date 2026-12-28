@@ -28,6 +28,7 @@ type Handler struct {
 	Notification     NotificationHandler
 	ApprovalRule     ApprovalRuleHandler
 	ExperimentMetric ExperimentMetricHandler
+	Role             RoleHandler
 }
 
 // New 创建处理器实例
@@ -54,6 +55,7 @@ func New(svc *service.Service, hub *realtime.Hub) *Handler {
 	h.Notification = NewNotificationHandler(h)
 	h.ApprovalRule = NewApprovalRuleHandler(h)
 	h.ExperimentMetric = NewExperimentMetricHandler(h)
+	h.Role = NewRoleHandler(svc)
 
 	return h
 }

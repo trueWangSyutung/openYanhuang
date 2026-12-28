@@ -69,7 +69,11 @@ xcuserdata/
 sdk/android/.gradle/
 sdk/android/build/
 sdk/android/**/build/
+sdk/android-demo/.gradle/
+sdk/android-demo/build/
+sdk/android-demo/**/build/
 sdk/android/local.properties
+sdk/android-demo/local.properties
 local.properties
 .gradle/
 .kotlin/

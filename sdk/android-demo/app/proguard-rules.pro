@@ -1,0 +1,3 @@
+-keep class com.yanhuang.sdk.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

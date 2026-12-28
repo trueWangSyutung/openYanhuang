@@ -34,6 +34,10 @@ All notable changes to this project will be documented in this file.
 - TOTP 两步验证、AES-GCM 敏感配置加密、Kubernetes 前端 Deployment/Service/Ingress 清单
 - 前端环境管理、IP 地址组、流程与通知配置、实验指标看板、2FA 设置页面
 - 多租户项目归属强制校验：资源详情路由会先验证调用者的项目级角色与 `project_id`
+- 子用户权限页面：项目角色、全局角色、自定义角色与细粒度权限矩阵
+- 角色管理 API、权限目录、用户角色批量分配和最后超级管理员保护
+- Android Demo App：隐私授权、实时设备档案、配置/分组、设备注册、心跳、KV 事件和实验指标上报
+- 同步更新 API 协议、架构文档与仓库 README
 - 同步更新部署总览、API 协议、环境变量、Nginx 请求体上限与合规性说明
 
 ### Changed

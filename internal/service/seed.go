@@ -67,6 +67,10 @@ var permissionDefs = []permissionDef{
 	{"notification", "update", "更新通知渠道"},
 	{"notification", "delete", "删除通知渠道"},
 	{"notification", "test", "测试通知渠道"},
+	{"role", "read", "查看角色"},
+	{"role", "create", "创建自定义角色"},
+	{"role", "update", "更新自定义角色"},
+	{"role", "delete", "删除自定义角色"},
 	{"user", "manage", "管理用户"},
 	{"audit_log", "read", "查看审计日志"},
 }

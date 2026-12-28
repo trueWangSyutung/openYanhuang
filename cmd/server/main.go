@@ -430,7 +430,21 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				users.POST("/:id/change-password", h.User.ChangePassword)
 				users.POST("/:id/reset-password", perm("user", "manage"), h.User.ResetPassword)
 				users.POST("/:id/roles", perm("user", "manage"), h.User.AddRole)
+				users.PUT("/:id/roles", perm("user", "manage"), h.Role.AssignUserRoles)
 				users.DELETE("/:id/roles/:role_id", perm("user", "manage"), h.User.RemoveRole)
+			}
+
+			// 角色与细粒度权限
+			permissions := authenticated.Group("/permissions")
+			{
+				permissions.GET("", perm("role", "read"), h.Role.ListPermissions)
+			}
+			roles := authenticated.Group("/roles")
+			{
+				roles.GET("", perm("role", "read"), h.Role.ListRoles)
+				roles.POST("", perm("role", "create"), h.Role.CreateRole)
+				roles.PUT("/:id", perm("role", "update"), h.Role.UpdateRole)
+				roles.DELETE("/:id", perm("role", "delete"), h.Role.DeleteRole)
 			}
 
 			// 应用管理

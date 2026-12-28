@@ -62,6 +62,17 @@ sdk/android/src/main/java/com/yanhuang/sdk
 └── internal/                 仅供 SDK 使用的工具实现
 ```
 
+## Android Demo
+
+```text
+sdk/android-demo/
+├── settings.gradle
+├── app/build.gradle
+└── app/src/main/java/com/yanhuang/sdk/demo/MainActivity.java
+```
+
+Demo 使用已构建的 SDK AAR，覆盖隐私授权、实时 DeviceProfile、配置拉取、AB 分组、设备注册、心跳、KV 事件与实验指标上报。
+
 ## 发布产物
 
 GitHub Release 同时包含：

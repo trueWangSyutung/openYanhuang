@@ -130,6 +130,7 @@ openYanhuang/
 ├── frontend/src/pages      # Ant Design 管理页面
 ├── sdk/ios                 # Swift Package
 ├── sdk/android             # Android Library + AAR
+├── sdk/android-demo        # Android Demo App
 ├── deploy/baota            # 宝塔部署指南与 Nginx/SQL
 ├── deploy/kubernetes       # API、数据库、Redis、前端清单
 └── docs                    # API、架构与部署文档
@@ -205,7 +206,7 @@ SDK 隐私规则：
 - 撤回授权会清除 SDK 自动采集的设备档案并阻断后续请求。
 - 后端仍要求设备注册显式传入 `consent=true`；服务端可进一步禁用或硬删除设备。
 
-详细文档：[iOS SDK](sdk/ios/README.md) · [Android SDK](sdk/android/README.md)
+详细文档：[iOS SDK](sdk/ios/README.md) · [Android SDK](sdk/android/README.md) · [Android Demo](sdk/android-demo/README.md)
 
 ## API 摘要
 
@@ -218,6 +219,7 @@ SDK 隐私规则：
 | KV 埋点 | `POST /api/v1/device/{project_id}/{environment}/events` |
 | 实验指标 | `POST /api/v1/metrics/experiments/{experiment_id}/reports` |
 | 设备指标 | `GET /api/v1/devices/stats` |
+| 子用户与角色 | `GET /api/v1/roles` · `PUT /api/v1/users/{user_id}/roles` |
 | 实时推送 | `WS /api/v1/ws/configs/{project_id}/{environment}` |
 | Prometheus | `GET /metrics` |
 

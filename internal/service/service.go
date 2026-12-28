@@ -33,6 +33,7 @@ type Service struct {
 	ExperimentMetric ExperimentMetricService
 	ApprovalRule     ApprovalRuleService
 	Notification     NotificationService
+	Role             RoleService
 }
 
 // New 创建服务实例
@@ -59,6 +60,7 @@ func New(repo *repository.Repository, cfg *config.Config, c *cache.Cache, hub *r
 	svc.IPGroup = NewIPGroupService(repo)
 	svc.Environment = NewEnvironmentService(repo, c, hub)
 	svc.ExperimentMetric = NewExperimentMetricService(repo, cfg)
+	svc.Role = NewRoleService(repo)
 	svc.Device = NewDeviceService(repo, cfg, svc.Access)
 	svc.Config = NewConfigService(repo, c, cfg, svc.Device, svc.IPGroup)
 
