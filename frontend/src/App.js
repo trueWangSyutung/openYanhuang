@@ -7,7 +7,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import ProjectList from './pages/ProjectList';
 import ProjectDetail from './pages/ProjectDetail';
-import ConfigGroupList from './pages/ConfigGroupList';
+import ConfigCenter from './pages/ConfigCenter';
 import ConfigItemList from './pages/ConfigItemList';
 import ReleaseStrategyList from './pages/ReleaseStrategyList';
 import ExperimentList from './pages/ExperimentList';
@@ -47,7 +47,7 @@ function App() {
             <Route index element={<Dashboard />} />
             <Route path="projects" element={<ProjectList />} />
             <Route path="projects/:id" element={<ProjectDetail />} />
-            <Route path="projects/:projectId/config-groups" element={<ConfigGroupList />} />
+            <Route path="projects/:projectId/config-groups" element={<ConfigCenter />} />
             <Route path="config-groups/:groupId/config-items" element={<ConfigItemList />} />
             <Route path="projects/:projectId/release-strategies" element={<ReleaseStrategyList />} />
             <Route path="projects/:projectId/experiments" element={<ExperimentList />} />

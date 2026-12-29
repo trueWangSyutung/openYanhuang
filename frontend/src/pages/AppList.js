@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Button,
   Space,
@@ -25,9 +25,9 @@ import { APP_STATUS_LABELS, getErrorMessage } from '../utils/labels';
 
 const { Text } = Typography;
 
-function AppList() {
-  const { projectId } = useParams();
-  const navigate = useNavigate();
+function AppList({ projectId: fixedProjectId, embedded = false }) {
+  const routeParams = useParams();
+  const projectId = fixedProjectId || routeParams.projectId;
   const [apps, setApps] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -225,17 +225,11 @@ function AppList() {
     },
   ];
 
-  return (
-    <PageShell
-      title="应用管理"
-      description="应用用于客户端 SDK 接入，每个应用拥有唯一 App Key。"
-      actions={(
-        <Space>
-          <Button onClick={() => navigate(`/projects/${projectId}`)}>返回项目</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建应用</Button>
-        </Space>
-      )}
-    >
+  const content = (
+    <>
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建应用</Button>
+      </Space>
       <SectionCard>
         <DataTable columns={columns} dataSource={apps} loading={loading} />
       </SectionCard>
@@ -299,6 +293,14 @@ function AppList() {
           <Text code copyable>{appSecret}</Text>
         </div>
       </Modal>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell title="应用管理" description="应用用于客户端 SDK 接入，每个应用拥有唯一 App Key。">
+      {content}
     </PageShell>
   );
 }

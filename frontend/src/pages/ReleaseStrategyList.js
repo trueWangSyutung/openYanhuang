@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Button,
   Space,
@@ -18,9 +18,9 @@ import { DataTable, PageShell, SectionCard } from '../components';
 import { ENV_COLORS, ENV_LABELS, getErrorMessage } from '../utils/labels';
 
 
-function ReleaseStrategyList() {
-  const { projectId } = useParams();
-  const navigate = useNavigate();
+function ReleaseStrategyList({ projectId: fixedProjectId, embedded = false }) {
+  const routeParams = useParams();
+  const projectId = fixedProjectId || routeParams.projectId;
   const [strategies, setStrategies] = useState([]);
   const [configGroups, setConfigGroups] = useState([]);
   const [ipGroups, setIpGroups] = useState([]);
@@ -180,17 +180,11 @@ function ReleaseStrategyList() {
     },
   ];
 
-  return (
-    <PageShell
-      title="放量策略管理"
-      description="按设备、版本、地域和 IP 地址组控制配置灰度。"
-      actions={(
-        <Space>
-          <Button onClick={() => navigate(`/projects/${projectId}`)}>返回项目</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建策略</Button>
-        </Space>
-      )}
-    >
+  const content = (
+    <>
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建策略</Button>
+      </Space>
       <SectionCard>
         <DataTable columns={columns} dataSource={strategies} loading={loading} />
       </SectionCard>
@@ -331,6 +325,14 @@ function ReleaseStrategyList() {
           </Form.Item>
         </Form>
       </Modal>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell title="放量策略管理" description="按设备、版本、地域和 IP 地址组控制配置灰度。">
+      {content}
     </PageShell>
   );
 }

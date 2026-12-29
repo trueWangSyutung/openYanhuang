@@ -13,20 +13,26 @@ import {
 import { DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { ipGroupApi, projectApi } from '../api/api';
 import { DataTable, FilterBar, PageShell, SectionCard } from '../components';
+import { spacing } from '../theme/tokens';
 import { getErrorMessage } from '../utils/labels';
 
 const { Text } = Typography;
 
-function IPGroupList() {
+function IPGroupList({ projectId: fixedProjectId, embedded = false }) {
   const [form] = Form.useForm();
   const [projects, setProjects] = useState([]);
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const projectId = Form.useWatch('project_id', form);
+  const watchedProjectId = Form.useWatch('project_id', form);
+  const projectId = fixedProjectId || watchedProjectId;
 
   const fetchProjects = useCallback(async () => {
+    if (fixedProjectId) {
+      form.setFieldValue('project_id', fixedProjectId);
+      return;
+    }
     try {
       const res = await projectApi.list({ page: 1, page_size: 100 });
       const items = res.data.items || [];
@@ -37,7 +43,7 @@ function IPGroupList() {
     } catch (error) {
       message.error(getErrorMessage(error, '获取项目失败'));
     }
-  }, [form]);
+  }, [fixedProjectId, form]);
 
   const fetchGroups = useCallback(async () => {
     const selected = form.getFieldValue('project_id');
@@ -125,29 +131,27 @@ function IPGroupList() {
     },
   ];
 
-  return (
-    <PageShell
-      title="IP 地址组"
-      description="维护精确 IP、CIDR 和地址组，用于配置策略定向。"
-      actions={(
-        <Space>
-          <Button icon={<ReloadOutlined />} onClick={fetchGroups}>刷新</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-            setEditing(null);
-            form.setFieldsValue({ project_id: projectId, status: 'active', addresses: [{ cidr: '' }] });
-            setModalOpen(true);
-          }}>创建地址组</Button>
-        </Space>
+  const content = (
+    <>
+      <Space style={{ marginBottom: spacing.md }}>
+        <Button icon={<ReloadOutlined />} onClick={fetchGroups}>刷新</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+          setEditing(null);
+          form.setFieldsValue({ project_id: projectId, status: 'active', addresses: [{ cidr: '' }] });
+          setModalOpen(true);
+        }}>创建地址组</Button>
+      </Space>
+      {!fixedProjectId && (
+        <FilterBar>
+          <Form form={form} layout="inline">
+            <Form.Item name="project_id" label="项目" rules={[{ required: true }]}>
+              <Select showSearch optionFilterProp="label" style={{ width: 280 }}
+                options={projects.map((item) => ({ value: item.id, label: item.name }))} />
+            </Form.Item>
+          </Form>
+        </FilterBar>
       )}
-    >
-      <FilterBar>
-        <Form form={form} layout="inline">
-          <Form.Item name="project_id" label="项目" rules={[{ required: true }]}>
-            <Select showSearch optionFilterProp="label" style={{ width: 280 }}
-              options={projects.map((item) => ({ value: item.id, label: item.name }))} />
-          </Form.Item>
-        </Form>
-      </FilterBar>
+      <Form form={form} hidden><Form.Item name="project_id"><Input /></Form.Item></Form>
       <SectionCard>
         <DataTable loading={loading} dataSource={groups} columns={columns} pagination={false} />
       </SectionCard>
@@ -179,6 +183,14 @@ function IPGroupList() {
           </Form.Item>
         </Form>
       </Modal>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell title="IP 地址组" description="维护精确 IP、CIDR 和地址组，用于配置策略定向。">
+      {content}
     </PageShell>
   );
 }

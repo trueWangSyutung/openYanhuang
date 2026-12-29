@@ -31,10 +31,10 @@ import {
 } from '../utils/labels';
 
 
-function ApprovalList() {
+function ApprovalList({ projectId: fixedProjectId, embedded = false }) {
   const [approvals, setApprovals] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('pending');
+  const [activeTab, setActiveTab] = useState(fixedProjectId ? 'project' : 'pending');
   const [commentModalVisible, setCommentModalVisible] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [comment, setComment] = useState('');
@@ -54,7 +54,9 @@ function ApprovalList() {
     setLoading(true);
     try {
       let res;
-      if (activeTab === 'pending') {
+      if (fixedProjectId) {
+        res = await approvalApi.listByProject(fixedProjectId, { page: 1, page_size: 100 });
+      } else if (activeTab === 'pending') {
         res = await approvalApi.listPending({ page: 1, page_size: 100 });
       } else {
         res = await approvalApi.listMy({ page: 1, page_size: 100 });
@@ -65,7 +67,7 @@ function ApprovalList() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab]);
+  }, [activeTab, fixedProjectId]);
 
   useEffect(() => {
     fetchApprovals();
@@ -225,7 +227,9 @@ function ApprovalList() {
     },
   ];
 
-  const tabItems = [
+  const tabItems = fixedProjectId ? [
+    { key: 'project', label: '项目审批' },
+  ] : [
     {
       key: 'pending',
       label: '待我审批',
@@ -236,12 +240,8 @@ function ApprovalList() {
     },
   ];
 
-  return (
-    <PageShell
-      title="审批中心"
-      description="按流程节点审查字段级变更，并在通过或驳回前确认风险。"
-      actions={<Button icon={<ReloadOutlined />} onClick={fetchApprovals}>刷新</Button>}
-    >
+  const content = (
+    <>
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
       <SectionCard>
         <DataTable columns={columns} dataSource={approvals} loading={loading} />
@@ -300,6 +300,18 @@ function ApprovalList() {
           rows={4}
         />
       </Modal>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell
+      title="审批中心"
+      description="按流程节点审查字段级变更，并在通过或驳回前确认风险。"
+      actions={<Button icon={<ReloadOutlined />} onClick={fetchApprovals}>刷新</Button>}
+    >
+      {content}
     </PageShell>
   );
 }

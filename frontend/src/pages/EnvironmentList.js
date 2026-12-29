@@ -29,7 +29,7 @@ import { spacing } from '../theme/tokens';
 import { ENV_LABELS, getErrorMessage } from '../utils/labels';
 
 
-function EnvironmentList() {
+function EnvironmentList({ projectId: fixedProjectId, embedded = false }) {
   const [form] = Form.useForm();
   const [syncForm] = Form.useForm();
   const [projects, setProjects] = useState([]);
@@ -41,9 +41,14 @@ function EnvironmentList() {
   const [syncRecords, setSyncRecords] = useState([]);
   const [syncLoading, setSyncLoading] = useState(false);
   const [editing, setEditing] = useState(null);
-  const projectId = Form.useWatch('project_id', form);
+  const watchedProjectId = Form.useWatch('project_id', form);
+  const projectId = fixedProjectId || watchedProjectId;
 
   const fetchProjects = useCallback(async () => {
+    if (fixedProjectId) {
+      form.setFieldValue('project_id', fixedProjectId);
+      return;
+    }
     try {
       const res = await projectApi.list({ page: 1, page_size: 100 });
       const items = res.data.items || [];
@@ -54,7 +59,7 @@ function EnvironmentList() {
     } catch (error) {
       message.error(getErrorMessage(error, '获取项目失败'));
     }
-  }, [form]);
+  }, [fixedProjectId, form]);
 
   const fetchEnvironments = useCallback(async () => {
     const selected = form.getFieldValue('project_id');
@@ -200,37 +205,35 @@ function EnvironmentList() {
     },
   ];
 
-  return (
-    <PageShell
-      title="环境管理"
-      description="管理项目环境、跨环境差异预览、同步记录和回滚。"
-      actions={(
-        <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={() => { fetchEnvironments(); fetchSyncRecords(); }}>刷新</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-            setEditing(null);
-            form.setFieldsValue({ status: 'active', sort: 100, is_default: false });
-            setModalOpen(true);
-          }}>创建环境</Button>
-          <Button icon={<SyncOutlined />} onClick={() => {
-            syncForm.setFieldsValue({ project_id: projectId });
-            setSyncOpen(true);
-          }}>跨环境同步</Button>
-        </Space>
+  const content = (
+    <>
+      <Space wrap style={{ marginBottom: spacing.md }}>
+        <Button icon={<ReloadOutlined />} onClick={() => { fetchEnvironments(); fetchSyncRecords(); }}>刷新</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+          setEditing(null);
+          form.setFieldsValue({ status: 'active', sort: 100, is_default: false });
+          setModalOpen(true);
+        }}>创建环境</Button>
+        <Button icon={<SyncOutlined />} onClick={() => {
+          syncForm.setFieldsValue({ project_id: projectId });
+          setSyncOpen(true);
+        }}>跨环境同步</Button>
+      </Space>
+      {!fixedProjectId && (
+        <FilterBar>
+          <Form form={form} layout="inline">
+            <Form.Item name="project_id" label="项目" rules={[{ required: true }]}>
+              <Select
+                showSearch
+                optionFilterProp="label"
+                style={{ width: 280 }}
+                options={projects.map((item) => ({ value: item.id, label: item.name }))}
+              />
+            </Form.Item>
+          </Form>
+        </FilterBar>
       )}
-    >
-      <FilterBar>
-        <Form form={form} layout="inline">
-          <Form.Item name="project_id" label="项目" rules={[{ required: true }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              style={{ width: 280 }}
-              options={projects.map((item) => ({ value: item.id, label: item.name }))}
-            />
-          </Form.Item>
-        </Form>
-      </FilterBar>
+      <Form form={form} hidden><Form.Item name="project_id"><Input /></Form.Item></Form>
       <SectionCard title="环境列表" style={{ marginBottom: spacing.md }}>
         <DataTable loading={loading} columns={columns} dataSource={environments} pagination={false} />
       </SectionCard>
@@ -370,6 +373,14 @@ function EnvironmentList() {
           </>
         )}
       </Modal>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell title="环境管理" description="管理项目环境、跨环境差异预览、同步记录和回滚。">
+      {content}
     </PageShell>
   );
 }

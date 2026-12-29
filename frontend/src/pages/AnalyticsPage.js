@@ -48,11 +48,12 @@ function toRows(columns, rows) {
   return rows.map((row, index) => ({ ...row, rowKey: `${index}` }));
 }
 
-function AnalyticsPage() {
+function AnalyticsPage({ projectId: fixedProjectId, embedded = false }) {
   const [projects, setProjects] = useState([]);
-  const [projectId, setProjectId] = useState('');
+  const [selectedProjectId, setSelectedProjectId] = useState(fixedProjectId || '');
   const [environment, setEnvironment] = useState('production');
   const [activeTab, setActiveTab] = useState('sql');
+  const projectId = fixedProjectId || selectedProjectId;
 
   const [sql, setSql] = useState('SELECT manufacturer, COUNT(*) AS devices FROM devices GROUP BY manufacturer ORDER BY devices DESC');
   const [limit, setLimit] = useState(100);
@@ -69,14 +70,15 @@ function AnalyticsPage() {
   const [propertyResult, setPropertyResult] = useState(null);
 
   useEffect(() => {
+    if (fixedProjectId) return;
     projectApi.list({ page: 1, page_size: 100 })
       .then((res) => {
         const items = res.data.items || [];
         setProjects(items);
-        if (items.length) setProjectId(items[0].id);
+        if (items.length) setSelectedProjectId(items[0].id);
       })
       .catch((error) => message.error(error?.response?.data?.error || '获取项目失败'));
-  }, []);
+  }, [fixedProjectId]);
 
   const runSql = useCallback(async () => {
     setQueryLoading(true);
@@ -192,27 +194,41 @@ function AnalyticsPage() {
 
   const exportTableName = Form.useWatch('table_name', exportForm) || 'devices';
 
-  return (
-    <PageShell title="数据分析" description="SQL、漏斗、留存、事件属性和合规导出统一入口。">
-      <FilterBar>
-        <span>项目</span>
-        <Select
-          showSearch
-          optionFilterProp="label"
-          style={{ width: 280 }}
-          value={projectId || undefined}
-          onChange={setProjectId}
-          options={projects.map((item) => ({ value: item.id, label: item.name }))}
-        />
-        <span>环境</span>
-        <Select style={{ width: 150 }} value={environment} onChange={setEnvironment} options={[
-          { value: '', label: '全部' },
-          { value: 'dev', label: '开发环境' },
-          { value: 'staging', label: '预发布环境' },
-          { value: 'production', label: '生产环境' },
-        ]} />
-        <Tag color="blue">SQL 仅允许 SELECT、表白名单和行数上限</Tag>
-      </FilterBar>
+  const content = (
+    <>
+      {!fixedProjectId && (
+        <FilterBar>
+          <span>项目</span>
+          <Select
+            showSearch
+            optionFilterProp="label"
+            style={{ width: 280 }}
+            value={projectId || undefined}
+            onChange={setSelectedProjectId}
+            options={projects.map((item) => ({ value: item.id, label: item.name }))}
+          />
+          <span>环境</span>
+          <Select style={{ width: 150 }} value={environment} onChange={setEnvironment} options={[
+            { value: '', label: '全部' },
+            { value: 'dev', label: '开发环境' },
+            { value: 'staging', label: '预发布环境' },
+            { value: 'production', label: '生产环境' },
+          ]} />
+          <Tag color="blue">SQL 仅允许 SELECT、表白名单和行数上限</Tag>
+        </FilterBar>
+      )}
+      {fixedProjectId && (
+        <FilterBar>
+          <span>环境</span>
+          <Select style={{ width: 150 }} value={environment} onChange={setEnvironment} options={[
+            { value: '', label: '全部' },
+            { value: 'dev', label: '开发环境' },
+            { value: 'staging', label: '预发布环境' },
+            { value: 'production', label: '生产环境' },
+          ]} />
+          <Tag color="blue">SQL 仅允许 SELECT、表白名单和行数上限</Tag>
+        </FilterBar>
+      )}
 
       <Tabs
         activeKey={activeTab}
@@ -420,6 +436,14 @@ function AnalyticsPage() {
           },
         ]}
       />
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell title="数据分析" description="SQL、漏斗、留存、事件属性和合规导出统一入口。">
+      {content}
     </PageShell>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Button,
   Space,
@@ -31,9 +31,9 @@ import {
 } from '../utils/labels';
 
 
-function ConfigItemList() {
-  const { groupId } = useParams();
-  const navigate = useNavigate();
+function ConfigItemList({ groupId: fixedGroupId, embedded = false }) {
+  const routeParams = useParams();
+  const groupId = fixedGroupId || routeParams.groupId;
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -234,17 +234,11 @@ function ConfigItemList() {
     },
   ];
 
-  return (
-    <PageShell
-      title="配置项管理"
-      description="维护键值配置、发布状态、版本历史和回滚记录。"
-      actions={(
-        <Space>
-          <Button onClick={() => navigate(-1)}>返回</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建配置项</Button>
-        </Space>
-      )}
-    >
+  const content = (
+    <>
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建配置项</Button>
+      </Space>
       <SectionCard>
         <DataTable columns={columns} dataSource={items} loading={loading} />
       </SectionCard>
@@ -325,6 +319,18 @@ function ConfigItemList() {
           }))}
         />
       </Drawer>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell
+      title="配置项管理"
+      description="维护键值配置、发布状态、版本历史和回滚记录。"
+      actions={<Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建配置项</Button>}
+    >
+      {content}
     </PageShell>
   );
 }

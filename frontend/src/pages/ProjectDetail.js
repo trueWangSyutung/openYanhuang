@@ -39,6 +39,15 @@ import {
   APPROVAL_TYPE_LABELS,
   getErrorMessage,
 } from '../utils/labels';
+import AnalyticsPage from './AnalyticsPage';
+import AppList from './AppList';
+import ApprovalList from './ApprovalList';
+import ConfigCenter from './ConfigCenter';
+import DeviceList from './DeviceList';
+import EnvironmentList from './EnvironmentList';
+import ExperimentList from './ExperimentList';
+import IPGroupList from './IPGroupList';
+import ReleaseStrategyList from './ReleaseStrategyList';
 import { spacing } from '../theme/tokens';
 
 function ProjectDetail() {
@@ -133,15 +142,15 @@ function ProjectDetail() {
         </Space>
       ),
     },
-    { key: 'config-groups', icon: <SettingOutlined />, label: '配置中心', children: <Button type="primary" onClick={() => navigate(`/projects/${id}/config-groups`)}>管理配置组合与配置项</Button> },
-    { key: 'strategies', icon: <SlidersOutlined />, label: '放量策略', children: <Button type="primary" onClick={() => navigate(`/projects/${id}/release-strategies`)}>管理放量策略</Button> },
-    { key: 'experiments', icon: <ExperimentOutlined />, label: 'AB 实验', children: <Button type="primary" onClick={() => navigate(`/projects/${id}/experiments`)}>管理实验与指标看板</Button> },
-    { key: 'devices', icon: <MobileOutlined />, label: '设备与埋点', children: <Button type="primary" onClick={() => navigate(`/devices?project_id=${id}`)}>查看设备 360 与埋点分析</Button> },
-    { key: 'analytics', icon: <DatabaseOutlined />, label: '数据分析', children: <Button type="primary" onClick={() => navigate(`/analytics?project_id=${id}`)}>进入 SQL、漏斗、留存与导出</Button> },
-    { key: 'environments', icon: <GlobalOutlined />, label: '环境管理', children: <Button type="primary" onClick={() => navigate('/environments')}>管理环境和同步</Button> },
-    { key: 'apps', icon: <ApiOutlined />, label: '应用接入', children: <Button type="primary" onClick={() => navigate(`/projects/${id}/apps`)}>管理应用与 App Key</Button> },
-    { key: 'approvals', icon: <AuditOutlined />, label: '审批记录', children: <Button type="primary" onClick={() => navigate('/approvals')}>进入审批中心</Button> },
-    { key: 'ip-groups', icon: <ClusterOutlined />, label: 'IP 地址组', children: <Button type="primary" onClick={() => navigate('/ip-groups')}>管理 IP 地址组</Button> },
+    { key: 'config-groups', icon: <SettingOutlined />, label: '配置中心', children: <ConfigCenter projectId={id} embedded /> },
+    { key: 'strategies', icon: <SlidersOutlined />, label: '放量策略', children: <ReleaseStrategyList projectId={id} embedded /> },
+    { key: 'experiments', icon: <ExperimentOutlined />, label: 'AB 实验', children: <ExperimentList projectId={id} embedded /> },
+    { key: 'devices', icon: <MobileOutlined />, label: '设备与埋点', children: <DeviceList projectId={id} embedded /> },
+    { key: 'analytics', icon: <DatabaseOutlined />, label: '数据分析', children: <AnalyticsPage projectId={id} embedded /> },
+    { key: 'environments', icon: <GlobalOutlined />, label: '环境管理', children: <EnvironmentList projectId={id} embedded /> },
+    { key: 'apps', icon: <ApiOutlined />, label: '应用接入', children: <AppList projectId={id} embedded /> },
+    { key: 'approvals', icon: <AuditOutlined />, label: '审批记录', children: <ApprovalList projectId={id} embedded /> },
+    { key: 'ip-groups', icon: <ClusterOutlined />, label: 'IP 地址组', children: <IPGroupList projectId={id} embedded /> },
   ];
 
   return (

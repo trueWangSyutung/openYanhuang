@@ -60,8 +60,9 @@ function formatTime(value) {
   return value ? new Date(value).toLocaleString() : '-';
 }
 
-function DeviceList() {
+function DeviceList({ projectId: fixedProjectId, embedded = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const initialProjectId = fixedProjectId || searchParams.get('project_id');
   const [form] = Form.useForm();
   const [projects, setProjects] = useState([]);
   const [devices, setDevices] = useState([]);
@@ -80,11 +81,12 @@ function DeviceList() {
   const [dimensionLoading, setDimensionLoading] = useState(false);
   const [dimensionView, setDimensionView] = useState('chart');
 
-  const projectId = Form.useWatch('project_id', form);
+  const watchedProjectId = Form.useWatch('project_id', form);
+  const projectId = fixedProjectId || watchedProjectId || initialProjectId;
   const environment = Form.useWatch('environment', form);
   const selectedProject = useMemo(
-    () => projects.find((item) => item.id === projectId),
-    [projects, projectId],
+    () => projects.find((item) => item.id === (watchedProjectId || projectId)),
+    [projects, projectId, watchedProjectId],
   );
 
   const fetchProjects = useCallback(async () => {
@@ -92,14 +94,14 @@ function DeviceList() {
       const res = await projectApi.list({ page: 1, page_size: 100 });
       const items = res.data.items || [];
       setProjects(items);
-      const initialProject = searchParams.get('project_id') || items[0]?.id;
+      const initialProject = fixedProjectId || searchParams.get('project_id') || items[0]?.id;
       if (initialProject && !form.getFieldValue('project_id')) {
         form.setFieldValue('project_id', initialProject);
       }
     } catch (error) {
       message.error(getErrorMessage(error, '获取项目列表失败'));
     }
-  }, [form, searchParams]);
+  }, [fixedProjectId, form, searchParams]);
 
   const buildFilters = useCallback((page = 1, pageSize = 20) => {
     const values = form.getFieldsValue();
@@ -194,7 +196,7 @@ function DeviceList() {
 
   useEffect(() => {
     if (projectId) {
-      setSearchParams({ project_id: projectId });
+      if (!fixedProjectId) setSearchParams({ project_id: projectId });
       fetchStats();
       fetchDimensions();
       fetchDevices(1, pagination.pageSize);
@@ -389,28 +391,25 @@ function DeviceList() {
   const dimensionLabel = DEVICE_DIMENSIONS.find((item) => item.value === dimension)?.label || '维度';
   const maxDimensionDevices = Math.max(1, ...dimensionStats.map((item) => item.devices || 0));
 
-  return (
-    <PageShell
-      title="设备与埋点"
-      description="设备画像、存活趋势、维度分布和事件明细的统一治理视图。"
-      actions={(
-        <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={refresh} disabled={!projectId}>刷新</Button>
-          <Button icon={<DownloadOutlined />} onClick={exportDevices} disabled={!devices.length}>导出当前页</Button>
-        </Space>
-      )}
-    >
+  const content = (
+    <>
+      <Space style={{ marginBottom: spacing.md }}>
+        <Button icon={<ReloadOutlined />} onClick={refresh} disabled={!projectId}>刷新</Button>
+        <Button icon={<DownloadOutlined />} onClick={exportDevices} disabled={!devices.length}>导出当前页</Button>
+      </Space>
       <FilterBar actions={<Button onClick={handleReset}>重置</Button>}>
-        <Form form={form} layout="inline" initialValues={{ project_id: searchParams.get('project_id') || undefined }}>
-          <Form.Item name="project_id" label="项目" rules={[{ required: true, message: '请选择项目' }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="选择项目"
-              style={{ width: 240 }}
-              options={projects.map((item) => ({ value: item.id, label: item.name }))}
-            />
-          </Form.Item>
+        <Form form={form} layout="inline" initialValues={{ project_id: fixedProjectId || searchParams.get('project_id') || undefined }}>
+          {!fixedProjectId && (
+            <Form.Item name="project_id" label="项目" rules={[{ required: true, message: '请选择项目' }]}>
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="选择项目"
+                style={{ width: 240 }}
+                options={projects.map((item) => ({ value: item.id, label: item.name }))}
+              />
+            </Form.Item>
+          )}
           <Form.Item name="environment" label="环境">
             <Select allowClear placeholder="全部环境" style={{ width: 140 }} options={ENVIRONMENTS} />
           </Form.Item>
@@ -584,6 +583,14 @@ function DeviceList() {
           </Descriptions>
         )}
       </Modal>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell title="设备与埋点" description="设备画像、存活趋势、维度分布和事件明细的统一治理视图。">
+      {content}
     </PageShell>
   );
 }

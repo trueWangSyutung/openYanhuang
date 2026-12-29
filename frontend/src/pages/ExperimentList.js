@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Button,
+  Drawer,
   Space,
   Modal,
   Form,
@@ -24,6 +25,7 @@ import {
 } from '@ant-design/icons';
 import { experimentApi, configGroupApi } from '../api/api';
 import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
+import ExperimentMetricsDashboard from './ExperimentMetricsDashboard';
 import {
   ENV_COLORS,
   ENV_LABELS,
@@ -32,13 +34,14 @@ import {
 } from '../utils/labels';
 
 
-function ExperimentList() {
-  const { projectId } = useParams();
-  const navigate = useNavigate();
+function ExperimentList({ projectId: fixedProjectId, embedded = false }) {
+  const routeParams = useParams();
+  const projectId = fixedProjectId || routeParams.projectId;
   const [experiments, setExperiments] = useState([]);
   const [configGroups, setConfigGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  const [metricsExperiment, setMetricsExperiment] = useState(null);
   const [editingExperiment, setEditingExperiment] = useState(null);
   const [form] = Form.useForm();
 
@@ -299,7 +302,7 @@ function ExperimentList() {
           <Button
             type="link"
             icon={<BarChartOutlined />}
-            onClick={() => navigate(`/experiments/${record.id}/metrics`)}
+            onClick={() => setMetricsExperiment(record)}
           >
             指标看板
           </Button>
@@ -327,17 +330,11 @@ function ExperimentList() {
     },
   ];
 
-  return (
-    <PageShell
-      title="AB 实验管理"
-      description="管理流量变体、启动生命周期和统计决策看板。"
-      actions={(
-        <Space>
-          <Button onClick={() => navigate(`/projects/${projectId}`)}>返回项目</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建实验</Button>
-        </Space>
-      )}
-    >
+  const content = (
+    <>
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建实验</Button>
+      </Space>
       <SectionCard>
         <DataTable
           columns={columns}
@@ -461,6 +458,27 @@ function ExperimentList() {
           </Form.List>
         </Form>
       </Modal>
+
+      <Drawer
+        title={metricsExperiment ? `${metricsExperiment.name} · 指标看板` : '实验指标看板'}
+        placement="right"
+        width="min(1100px, 95vw)"
+        open={Boolean(metricsExperiment)}
+        onClose={() => setMetricsExperiment(null)}
+        destroyOnClose
+      >
+        {metricsExperiment && (
+          <ExperimentMetricsDashboard experimentId={metricsExperiment.id} embedded />
+        )}
+      </Drawer>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell title="AB 实验管理" description="管理流量变体、启动生命周期和统计决策看板。">
+      {content}
     </PageShell>
   );
 }

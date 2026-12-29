@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -13,7 +13,6 @@ import {
   message,
 } from 'antd';
 import {
-  ArrowLeftOutlined,
   ExperimentOutlined,
   ReloadOutlined,
   RiseOutlined,
@@ -27,9 +26,9 @@ import { spacing } from '../theme/tokens';
 
 const { Text } = Typography;
 
-function ExperimentMetricsDashboard() {
-  const { id } = useParams();
-  const navigate = useNavigate();
+function ExperimentMetricsDashboard({ experimentId: fixedExperimentId, embedded = false }) {
+  const routeParams = useParams();
+  const id = fixedExperimentId || routeParams.id;
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(false);
   const [range, setRange] = useState([dayjs().subtract(7, 'day'), dayjs()]);
@@ -106,18 +105,12 @@ function ExperimentMetricsDashboard() {
     },
   ];
 
-  return (
-    <PageShell
-      title="实验决策看板"
-      description="结合频率检验、多重比较校正和贝叶斯胜出概率评估实验结果。"
-      actions={(
-        <Space wrap>
-          <DatePicker.RangePicker showTime value={range} onChange={setRange} />
-          <Button icon={<ReloadOutlined />} onClick={fetchDashboard}>刷新</Button>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>返回</Button>
-        </Space>
-      )}
-    >
+  const content = (
+    <>
+      <Space wrap style={{ marginBottom: spacing.md }}>
+        <DatePicker.RangePicker showTime value={range} onChange={setRange} />
+        <Button icon={<ReloadOutlined />} onClick={fetchDashboard}>刷新</Button>
+      </Space>
       <Row gutter={[spacing.md, spacing.md]}>
         <Col xs={12} lg={6}><MetricCard title="核心指标" value={primary?.metric_name || '暂无'} icon={<ExperimentOutlined />} /></Col>
         <Col xs={12} lg={6}><MetricCard title="总样本量" value={totalSamples} loading={loading} /></Col>
@@ -169,6 +162,14 @@ function ExperimentMetricsDashboard() {
           </Col>
         ))}
       </Row>
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <PageShell title="实验决策看板" description="结合频率检验、多重比较校正和贝叶斯胜出概率评估实验结果。">
+      {content}
     </PageShell>
   );
 }
