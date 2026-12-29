@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item active" href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item " href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item " href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item " href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item " href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item " href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item " href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item " href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item " href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>云配置</h1>
+<p>云配置是 YanHuang 的核心数据面能力，支持项目、环境、配置组、键值配置、策略条件和发布记录。</p>
+<h2>资源模型</h2>
+<pre><code class="language-text">Project
+└── Environment
+    └── ConfigGroup
+        └── ConfigItem
+            └── Version / Release Record
+</code></pre>
+<p>配置项支持文本、JSON、布尔、整数、小数和密钥类型。密钥配置只存储加密内容，管理端通过受控接口读取或轮换。</p>
+<h2>策略匹配</h2>
+<p>策略可按以下维度组合：</p>
+<ul>
+<li>设备标识和标识类型</li>
+<li>应用版本与构建号</li>
+<li>iOS/Android 系统版本</li>
+<li>厂商、品牌、设备型号</li>
+<li>ROM 版本</li>
+<li>地域、网络类型和自定义标签</li>
+<li>IP 精确地址与 CIDR 地址组</li>
+</ul>
+<p>规则按优先级求值，未命中时返回默认值。灰度使用稳定哈希，同一设备在同一规则下保持结果一致。</p>
+<h2>发布流程</h2>
+<ol>
+<li>编辑保存为草稿并生成版本。</li>
+<li>提交审批，记录字段级差异。</li>
+<li>审批通过后发布到目标环境。</li>
+<li>客户端拉取最新版本并收到配置变更通知。</li>
+<li>发生问题时按版本快照回滚。</li>
+</ol>
+<h2>接口摘要</h2>
+<pre><code class="language-http">GET  /api/v1/config
+GET  /api/v1/config/groups
+POST /api/v1/projects/{project_id}/environments/{environment}/config-groups
+PUT  /api/v1/config-items/{id}
+POST /api/v1/config-items/{id}/publish
+POST /api/v1/config-items/{id}/rollback
+</code></pre>
+<p>实际字段以 OpenAPI 或管理端请求日志为准。</p>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

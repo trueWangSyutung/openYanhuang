@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item " href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item " href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item " href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item " href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item " href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item " href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item active" href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item " href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item " href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>产品路线图</h1>
+<h2>已完成</h2>
+<ul>
+<li><p>项目、环境、配置组、键值配置、策略条件和版本发布</p>
+</li>
+<li><p>AB 实验、分组、指标定义与实验指标报表</p>
+</li>
+<li><p>设备注册、心跳、在线状态、存活率和活跃用户</p>
+</li>
+<li><p>KV 埋点、10 MiB 单值限制、事件分区和幂等写入</p>
+</li>
+<li><p>厂商、品牌、型号、系统、ROM 和应用版本维度统计</p>
+</li>
+<li><p>只读 SQL 分析、AST 反注入校验、超时和缓存</p>
+</li>
+<li><p>iOS/Android SDK、隐私授权门控与 Android Compose Demo</p>
+</li>
+<li><p>RBAC、项目归属、TOTP、审计日志、Prometheus 与 OpenTelemetry</p>
+</li>
+<li><p>跨环境同步冲突预览、差异比较和回滚</p>
+</li>
+<li><p>实验置信区间、多重比较校正与贝叶斯胜出概率</p>
+</li>
+<li><p>Flutter SDK 与 Kotlin Multiplatform SDK</p>
+</li>
+<li><p>文档中的用户协议、隐私政策、合规规范和接入协议模板</p>
+</li>
+<li><p>管理端数据导出、留存漏斗和事件属性分析</p>
+</li>
+<li><p>大厂 CRM 风格界面改造：设计系统、运营工作台、项目 360、设备/数据、实验/审批与响应式适配</p>
+</li>
+<li><p>审计日志保留策略与合规导出</p>
+</li>
+<li><p>设备标识重置与匿名化 API</p>
+</li>
+<li><p>审批模板市场与字段级变更审查</p>
+</li>
+</ul>
+<h2>当前阶段</h2>
+<ol>
+<li>KMP iOS 发布产物构建与签名文档。</li>
+<li>多租户分析查询的项目级 SQL 沙箱。</li>
+<li>大规模事件查询的可选 ClickHouse 后端。</li>
+<li>项目级分析沙箱与行级数据权限。</li>
+</ol>
+<h2>后续阶段</h2>
+<ul>
+<li>OpenAPI 与多语言 SDK 自动发布</li>
+<li>ClickHouse 可选分析后端</li>
+<li>对象存储附件和大事件负载分层</li>
+<li>项目级成本、配额和慢查询治理</li>
+<li>可视化实验样本量计算器</li>
+<li>插件化的企业通知与工单集成</li>
+</ul>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

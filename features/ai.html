@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item " href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item " href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item active" href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item " href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item " href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item " href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item " href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item " href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item " href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>AI 助手与成本治理</h1>
+<p>YanHuang 提供可选的 AI 能力，默认关闭。启用后覆盖智能取数、实验解读、审批摘要、配置提案和异常巡检，同时强制成本预算、安全校验和降级回退。</p>
+<h2>启用条件</h2>
+<pre><code class="language-bash">YANHUANG_AI_ENABLED=true
+YANHUANG_AI_PROVIDER=openai
+YANHUANG_AI_BASE_URL=https://api.openai.com/v1
+YANHUANG_AI_API_KEY=replace-me
+YANHUANG_AI_MODEL=gpt-4o-mini
+</code></pre>
+<p>API Key 也可以通过管理端「AI 管理 → 模型配置」写入，服务端使用 AES-GCM 加密存储，接口只写不读。</p>
+<p>私有化可选择 <code>provider=ollama</code> 或 OpenAI 兼容的 vLLM，实现数据不出域。</p>
+<h2>场景</h2>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>入口</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>S1 智能取数</td>
+<td>数据分析 → SQL 查询</td>
+<td>自然语言生成 SQL，人工确认后执行</td>
+</tr>
+<tr>
+<td>S2 实验解读</td>
+<td>实验决策看板</td>
+<td>解释显著性、置信区间、BH 校正 p 值、贝叶斯胜出概率</td>
+</tr>
+<tr>
+<td>S3 审批摘要</td>
+<td>审批中心 → 字段差异</td>
+<td>生成变更摘要和风险提示</td>
+</tr>
+<tr>
+<td>S4 配置提案</td>
+<td>配置中心 → AI 配置提案</td>
+<td>生成配置草稿提案，人工确认后进入审批</td>
+</tr>
+<tr>
+<td>S5 异常巡检</td>
+<td>AI 管理 → 准确率与巡检</td>
+<td>定时检测事件量异常，去重、静默并推送通知</td>
+</tr>
+</tbody></table>
+<h2>两段式 NL2SQL</h2>
+<ol>
+<li><code>POST /api/v1/ai/nl2sql/generate</code> 只生成 SQL 提案，不执行。</li>
+<li>用户在前端确认 SQL 后调用 <code>POST /api/v1/ai/nl2sql/execute</code>。</li>
+<li>生成 SQL 必须包含 <code>{project_id}</code> 占位符，服务端替换为当前项目 UUID 后再次通过只读守卫。</li>
+<li>事件/指标查询必须带 <code>event_time</code> 或 <code>reported_at</code> 时间范围和 <code>LIMIT</code>。</li>
+<li>Provider 超时、异常或配额不足时，前端明确提示回退到手动 SQL。</li>
+</ol>
+<h2>成本与配额</h2>
+<ul>
+<li>每用户每小时请求上限：<code>YANHUANG_AI_RATE_LIMIT_PER_HOUR</code></li>
+<li>全局每日 Token 预算：<code>YANHUANG_AI_GLOBAL_DAILY_TOKEN_BUDGET</code></li>
+<li>项目每日/每月 Token 预算：<code>YANHUANG_AI_PROJECT_DAILY_TOKEN_BUDGET</code>、<code>YANHUANG_AI_PROJECT_MONTHLY_TOKEN_BUDGET</code></li>
+<li>管理端「AI 管理 → 成本与配额」可覆盖全局和项目预算。</li>
+<li>独立页面「AI 消耗统计」按时间、场景、模型和项目展示调用量、错误率、Token 和平均耗时。</li>
+<li>Schema 按问题关键词裁剪表，列数限制并缓存 <code>YANHUANG_AI_SCHEMA_CACHE_TTL</code> 秒。</li>
+</ul>
+<h2>安全与降级</h2>
+<ul>
+<li>LLM 不直接写数据库；写操作仍需人工确认和既有审批流。</li>
+<li>SQL 生成结果经过占位符、只读、表白名单、时间范围、LIMIT 和反注入校验。</li>
+<li>AI 返回的 Markdown 在前端统一用 DOMPurify 清洗后渲染。</li>
+<li>Provider 不可用时，实验解读与审批摘要返回本地规则降级内容；NL2SQL 回退到手动编辑器。</li>
+<li>S5 巡检按项目指纹去重，静默窗口 <code>YANHUANG_AI_INSPECTION_SILENCE_MINUTES</code> 内不重复通知，阈值 <code>YANHUANG_AI_INSPECTION_THRESHOLD</code> 可配置。</li>
+</ul>
+<h2>AI Agent 对话</h2>
+<p>顶部导航常驻「AI 助手」按钮，点击从右侧打开抽屉。Agent 自动绑定当前项目上下文，支持流式输出、停止生成、清空对话和多轮上下文。</p>
+<pre><code class="language-http">POST /api/v1/ai/agent/chat/stream
+Content-Type: application/json
+
+{
+  &quot;project_id&quot;: &quot;uuid&quot;,
+  &quot;messages&quot;: [
+    {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;这个项目目前有哪些实验？&quot;}
+  ]
+}
+</code></pre>
+<p>响应为 SSE：</p>
+<pre><code class="language-text">event: token
+data: {&quot;delta&quot;:&quot;...&quot;}
+
+event: done
+data: {&quot;reply&quot;:&quot;...&quot;,&quot;model&quot;:&quot;...&quot;,&quot;total_tokens&quot;:123}
+</code></pre>
+<p>前端使用 <code>fetch</code> + <code>ReadableStream</code> 解析 SSE，错误时显示降级提示；非流式 Provider 也会自动按单块返回。</p>
+<h2>Golden Set</h2>
+<p><code>internal/ai/golden_cases.json</code> 包含 24 条自然语言→期望 SQL 用例。管理端可运行评测，检查占位符、表白名单、时间范围、LIMIT 和期望表覆盖，用于 NL2SQL 回归。</p>
+<h2>接口摘要</h2>
+<pre><code class="language-http">GET  /api/v1/ai/status
+GET  /api/v1/ai-models
+POST /api/v1/ai-models
+POST /api/v1/ai-models/{id}/test
+POST /api/v1/ai/nl2sql/generate
+POST /api/v1/ai/nl2sql/execute
+POST /api/v1/ai/experiments/{id}/insight
+POST /api/v1/ai/approvals/{id}/summary
+POST /api/v1/ai/config/proposal
+GET  /api/v1/ai/usage
+GET  /api/v1/ai/quotas
+PUT  /api/v1/ai/quotas
+POST /api/v1/ai/golden-eval
+GET  /api/v1/ai/inspection/alerts
+POST /api/v1/ai/inspection/run
+</code></pre>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

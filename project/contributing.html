@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item " href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item " href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item " href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item " href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item " href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item " href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item " href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item " href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item active" href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>贡献指南</h1>
+<h2>开发流程</h2>
+<ol>
+<li>创建独立分支，避免直接在主分支提交。</li>
+<li>修改后端后运行 <code>go test ./...</code>。</li>
+<li>修改前端后运行 <code>CI=true npm run build</code>。</li>
+<li>修改 Android SDK 后运行 <code>./gradlew test assembleRelease</code>。</li>
+<li>修改 iOS SDK 后运行 <code>swift test</code>。</li>
+<li>提交前检查 <code>git diff</code>，确保不包含 <code>.env</code>、APK、AAR、证书或真实凭据。</li>
+</ol>
+<h2>代码组织</h2>
+<ul>
+<li>Go 按 <code>model / repository / service / handler / middleware</code> 分层。</li>
+<li>每个业务域单独文件，禁止把所有逻辑堆入一个 service。</li>
+<li>React 页面、API、store 和通用组件分目录。</li>
+<li>SDK 公共 API 保持向后兼容，破坏性变更需要版本升级和迁移说明。</li>
+</ul>
+<h2>提交规范</h2>
+<pre><code class="language-text">feat: 添加设备 ROM 版本统计
+fix: 修复 PostgreSQL 数组绑定
+docs: 更新 SQL 分析部署说明
+</code></pre>
+<h2>Pull Request 检查</h2>
+<ul>
+<li>行为变更包含测试。</li>
+<li>数据库迁移可重复执行。</li>
+<li>API 变更同步文档与 SDK。</li>
+<li>权限和租户隔离经过检查。</li>
+<li>日志不包含密码、Token、验证码或完整连接串。</li>
+</ul>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

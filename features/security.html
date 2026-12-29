@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item " href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item " href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item " href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item active" href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item " href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item " href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item " href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item " href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item " href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>安全与合规</h1>
+<h2>身份与权限</h2>
+<ul>
+<li>管理员使用用户名密码登录，支持 TOTP 两步验证。</li>
+<li>角色与子用户权限采用资源/动作模型，例如 <code>device:read</code>、<code>analytics:read</code>。</li>
+<li>项目资源写入前校验创建者或项目管理员归属，避免跨租户访问。</li>
+<li>JWT 仅保留在受信任的客户端与服务端会话中，生产环境必须使用 TLS。</li>
+</ul>
+<h2>数据保护</h2>
+<ul>
+<li>应用 Secret、密钥配置和敏感通知凭据使用 AES-GCM 加密。</li>
+<li>审计日志记录操作者、对象、动作、时间、请求 ID 与变化摘要。</li>
+<li>设备分析不保存原始 IP 和 User-Agent 作为身份字段。</li>
+<li>匿名化与删除流程保留审计记录，同时移除可关联画像。</li>
+</ul>
+<h2>审批与发布</h2>
+<p>审批规则支持串行、并行和任一审批，并可配置超时动作与通知渠道。变更提交时按字段生成差异，审批中心可以逐字段比较，避免只看最终 JSON 导致遗漏。</p>
+<h2>运维安全</h2>
+<pre><code class="language-bash">chmod 600 /etc/yanhuang/yanhuang.env
+</code></pre>
+<ul>
+<li>环境变量文件只允许服务用户读取。</li>
+<li>不把真实密码、DSN、API Key 或验证码提交到 Git、Issue 和文档。</li>
+<li>为管理端口、数据库和 Redis 配置防火墙与安全组。</li>
+<li>定期轮换管理员密码、应用 Secret、加密主密钥和通知凭据。</li>
+</ul>
+<h2>事件响应</h2>
+<p>发生疑似泄露时，应立即撤销应用 Secret、终止异常会话、轮换加密主密钥、检查审计日志，并按数据保护法规评估通知义务。</p>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

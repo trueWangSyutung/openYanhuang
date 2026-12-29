@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item " href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item active" href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item " href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item " href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item " href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item " href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item " href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item " href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item " href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>数据分析</h1>
+<p>分析能力面向设备、事件、实验和管理报表，使用聚合表、Redis 缓存和只读 SQL 接口降低生产库压力。</p>
+<h2>设备维度</h2>
+<p>支持按厂商、品牌、型号、操作系统、系统版本、ROM 版本和应用版本统计：</p>
+<ul>
+<li>设备总量</li>
+<li>当前在线设备</li>
+<li>近 7 日活跃设备</li>
+<li>近 24 小时事件量</li>
+<li>维度占比</li>
+</ul>
+<h2>SQL 查询</h2>
+<p>SQL 分析接口面向受权限控制的只读连接，典型查询：</p>
+<pre><code class="language-sql">SELECT manufacturer, COUNT(*) AS devices
+FROM devices
+GROUP BY manufacturer
+ORDER BY devices DESC;
+</code></pre>
+<p>服务端执行以下保护：</p>
+<ol>
+<li>只允许单条 <code>SELECT</code>。</li>
+<li>通过 PostgreSQL AST 解析，拒绝 DML、DDL、COPY、CTE 写目标与锁语句。</li>
+<li>限制可访问的分析表。</li>
+<li>拒绝危险函数与非常规表达式。</li>
+<li>自动追加行数上限和语句超时。</li>
+<li>查询结果短期缓存，避免重复扫描。</li>
+</ol>
+<h2>留存、漏斗与属性</h2>
+<ul>
+<li>留存：按首次注册日期形成群组，统计后续窗口活跃。</li>
+<li>漏斗：按有序事件序列计算去重设备转化。</li>
+<li>属性分析：对事件属性进行值分布、数值分布和异常值检查。</li>
+<li>导出：CSV 或 JSON 导出受权限、时间范围和行数限制。</li>
+</ul>
+<h2>数据源建议</h2>
+<p>小规模部署可直接使用主库只读连接。设备事件持续增长后，建议把分析流量路由到物理只读副本或专用分析库，并保持 <code>YANHUANG_ANALYTICS_DATABASE_DSN</code> 与主业务 DSN 分离。</p>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

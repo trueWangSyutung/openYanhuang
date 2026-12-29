@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item " href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item " href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item " href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item " href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item active" href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item " href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item " href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item " href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item " href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>SDK 接口说明</h1>
+<p>本页只描述客户端 SDK 对外接口，不描述管理后台 HTTP 接口。所有请求路径均由 <code>apiBasePath</code> 和 <code>projectID/environment</code> 在 SDK 内部组装。</p>
+<h2>iOS SDK</h2>
+<h3>YanHuangConfiguration</h3>
+<pre><code class="language-swift">init(
+  baseURL: URL,
+  projectID: String,
+  environment: String,
+  appKey: String,
+  packageName: String,
+  deviceProfile: DeviceProfile,
+  groupCode: String? = nil,
+  apiBasePath: String = &quot;/api/v1&quot;,
+  timeout: TimeInterval = 10
+) throws
+
+func configURL(groupCode: String?) throws -&gt; URL
+func configURL(deviceProfile: DeviceProfile, groupCode: String?) throws -&gt; URL
+func experimentMetricURL(experimentID: String) throws -&gt; URL
+func deviceURL(action: String) throws -&gt; URL
+func webSocketURL(token: String) throws -&gt; URL
+func webSocketURL(token: String, deviceProfile: DeviceProfile) throws -&gt; URL
+</code></pre>
+<h3>DeviceProfile</h3>
+<pre><code class="language-swift">init(
+  deviceID: String,
+  manufacturer: String?,
+  brand: String?,
+  model: String?,
+  os: String?,
+  osVersion: String?,
+  romVersion: String?,
+  appVersion: String?
+)
+
+static func current(appVersion: String?) -&gt; DeviceProfile
+</code></pre>
+<h3>YanHuangClient</h3>
+<pre><code class="language-swift">init(configuration: YanHuangConfiguration,
+     session: URLSession = .shared,
+     callbackQueue: DispatchQueue = .main)
+
+var isPrivacyAgreed: Bool { get }
+var privacyPolicyVersion: String? { get }
+
+func setPrivacy(agree: Bool,
+                policyVersion: String?,
+                deviceProfile: DeviceProfile?,
+                provider: DeviceProfileProvider?)
+
+func effectiveDeviceProfile() throws -&gt; DeviceProfile
+
+func fetchConfig() async throws -&gt; ConfigSnapshot
+func fetchConfig(completion: (Result&lt;ConfigSnapshot, Error&gt;) -&gt; Void)
+
+func fetchGroupConfig(groupCode: String?) async throws -&gt; GroupConfigSnapshot
+func fetchGroupConfig(groupCode: String?,
+                      completion: (Result&lt;GroupConfigSnapshot, Error&gt;) -&gt; Void)
+
+func registerDevice(consent: Bool) async throws -&gt; Device
+func registerDevice(consent: Bool, completion: (Result&lt;Device, Error&gt;) -&gt; Void)
+
+func heartbeat() async throws -&gt; Device
+func heartbeat(completion: (Result&lt;Device, Error&gt;) -&gt; Void)
+
+func reportEvents(_ events: [TrackEvent]) async throws -&gt; EventReportResult
+func reportEvents(_ events: [TrackEvent],
+                  completion: (Result&lt;EventReportResult, Error&gt;) -&gt; Void)
+
+func reportExperimentMetric(_ input: ExperimentMetricInput) async throws -&gt; ExperimentMetricResult
+func reportExperimentMetric(_ input: ExperimentMetricInput,
+                            completion: (Result&lt;ExperimentMetricResult, Error&gt;) -&gt; Void)
+
+func observeConfigUpdates(token: String, handler: (Result&lt;ConfigUpdatedEvent, Error&gt;) -&gt; Void)
+    -&gt; ConfigUpdateSubscription
+</code></pre>
+<h3>配置读取模型</h3>
+<pre><code class="language-text">ConfigSnapshot.string(key, default:)
+ConfigSnapshot.bool(key, default:)
+ConfigSnapshot.int(key, default:)
+ConfigSnapshot.double(key, default:)
+
+GroupConfigSnapshot.configs
+GroupConfigSnapshot.experiments
+GroupConfigSnapshot.string/bool/int/double(...)
+
+ConfigValue.string/bool/int/double
+</code></pre>
+<h2>Android SDK</h2>
+<h3>YanHuangConfiguration.Builder</h3>
+<pre><code class="language-java">builder(baseUrl, projectId, environment, appKey, packageName, deviceProfile)
+    .groupCode(groupCode)
+    .apiBasePath(apiBasePath)
+    .timeoutMillis(timeoutMillis)
+    .build()
+
+configUrl()
+configUrl(DeviceProfile profile)
+configUrl(String groupCode)
+configUrl(String groupCode, DeviceProfile profile)
+experimentMetricUrl(String experimentId)
+deviceUrl(String action)
+webSocketUrl(String token)
+</code></pre>
+<h3>DeviceProfile.Builder</h3>
+<pre><code class="language-java">new DeviceProfile.Builder()
+    .deviceId(deviceId)
+    .manufacturer(manufacturer)
+    .brand(brand)
+    .model(model)
+    .os(os)
+    .osVersion(osVersion)
+    .romVersion(romVersion)
+    .appVersion(appVersion)
+    .build();
+
+DeviceProfile.fromContext(Context context)
+</code></pre>
+<h3>YanHuangClient</h3>
+<pre><code class="language-java">new YanHuangClient(YanHuangConfiguration configuration)
+new YanHuangClient(YanHuangConfiguration configuration, OkHttpClient httpClient)
+new YanHuangClient(YanHuangConfiguration configuration,
+                   OkHttpClient httpClient,
+                   Executor callbackExecutor)
+
+setPrivacy(boolean agreed)
+setPrivacy(boolean agreed, String policyVersion)
+setPrivacy(boolean agreed, String policyVersion, DeviceProfile profile)
+setPrivacy(boolean agreed, String policyVersion, DeviceProfileProvider provider)
+setPrivacy(Context context, boolean agreed, String policyVersion)
+setPrivacy(Context context, boolean agreed, String policyVersion, DeviceProfile override)
+requestPrivacy(Context context, String title, String message, PrivacyCallback callback)
+
+boolean isPrivacyAgreed()
+String getPrivacyPolicyVersion()
+DeviceProfile effectiveDeviceProfile()
+
+ConfigSnapshot fetchConfig()
+void fetchConfig(Callback&lt;ConfigSnapshot&gt; callback)
+
+GroupConfigSnapshot fetchGroupConfig()
+GroupConfigSnapshot fetchGroupConfig(String groupCode)
+void fetchGroupConfig(Callback&lt;GroupConfigSnapshot&gt; callback)
+void fetchGroupConfig(String groupCode, Callback&lt;GroupConfigSnapshot&gt; callback)
+
+DeviceResponse registerDevice(boolean consent)
+void registerDevice(boolean consent, Callback&lt;DeviceResponse&gt; callback)
+
+DeviceResponse heartbeat()
+void heartbeat(Callback&lt;DeviceResponse&gt; callback)
+
+EventReportResult reportEvents(List&lt;TrackEvent&gt; events)
+void reportEvents(List&lt;TrackEvent&gt; events, Callback&lt;EventReportResult&gt; callback)
+
+ExperimentMetricResult reportExperimentMetric(ExperimentMetricInput input)
+void reportExperimentMetric(ExperimentMetricInput input,
+                            Callback&lt;ExperimentMetricResult&gt; callback)
+
+ConfigUpdateSubscription observeConfigUpdates(String token, ConfigUpdateListener listener)
+</code></pre>
+<h3>Android 模型接口</h3>
+<pre><code class="language-text">TrackEvent.builder(eventName)
+    .property(key, value)
+    .timestamp(epochMillis)
+    .reportId(reportId)
+    .build()
+
+ExperimentMetricInput.builder(experimentId, variantId, metricName, value)
+    .deviceId(deviceId)
+    .reportId(reportId)
+    .metadata(map)
+    .build()
+
+ConfigSnapshot.getString/getBoolean/getLong/getDouble
+GroupConfigSnapshot.getConfigValue/getExperimentInfo
+</code></pre>
+<h2>Flutter SDK</h2>
+<h3>YanHuangConfiguration</h3>
+<pre><code class="language-dart">YanHuangConfiguration({
+  required String baseUrl,
+  required String projectId,
+  required String environment,
+  required String appKey,
+  required String packageName,
+  required DeviceProfile deviceProfile,
+  String? groupCode,
+  String apiBasePath = &#39;/api/v1&#39;,
+  Duration timeout = const Duration(seconds: 10),
+})
+
+Uri configUrl(DeviceProfile profile, {String? groupCode})
+Uri deviceUrl(String action)
+Uri experimentMetricUrl(String experimentId)
+Uri webSocketUrl(String token, DeviceProfile profile)
+</code></pre>
+<h3>DeviceProfile</h3>
+<pre><code class="language-dart">const DeviceProfile({
+  required String deviceId,
+  String? manufacturer,
+  String? brand,
+  String? model,
+  String? os,
+  String? osVersion,
+  String? romVersion,
+  String? appVersion,
+  String? networkType,
+});
+</code></pre>
+<h3>YanHuangClient</h3>
+<pre><code class="language-dart">YanHuangClient(YanHuangConfiguration configuration, {http.Client? httpClient});
+
+bool get isPrivacyAgreed;
+String? get privacyPolicyVersion;
+
+void setPrivacy({
+  required bool agreed,
+  String? policyVersion,
+  DeviceProfile? deviceProfile,
+  DeviceProfileProvider? provider,
+});
+
+Future&lt;DeviceProfile&gt; effectiveDeviceProfile();
+Future&lt;ConfigSnapshot&gt; fetchConfig();
+Future&lt;GroupConfigSnapshot&gt; fetchGroupConfig({String? groupCode});
+Future&lt;DeviceResponse&gt; registerDevice({bool consent = false});
+Future&lt;DeviceResponse&gt; heartbeat();
+Future&lt;EventReportResult&gt; reportEvents(List&lt;TrackEvent&gt; events);
+Future&lt;ExperimentMetricResult&gt; reportExperimentMetric(ExperimentMetricInput input);
+ConfigUpdateSubscription observeConfigUpdates({
+  required String token,
+  required ConfigUpdateListener onEvent,
+  void Function(Object error)? onError,
+  void Function()? onDone,
+});
+void close();
+</code></pre>
+<h3>Flutter 事件与实验</h3>
+<pre><code class="language-dart">TrackEvent({
+  required String name,
+  Map&lt;String, Object?&gt; properties,
+  DateTime? timestamp,
+  String? reportId,
+});
+
+ExperimentMetricInput({
+  required String experimentId,
+  required String variantId,
+  required String metricName,
+  required num value,
+  String? deviceId,
+  String? reportId,
+  Map&lt;String, Object?&gt; metadata,
+});
+</code></pre>
+<h2>KMP SDK</h2>
+<h3>YanHuangConfiguration</h3>
+<pre><code class="language-kotlin">YanHuangConfiguration(
+  baseUrl: String,
+  projectId: String,
+  environment: String,
+  appKey: String,
+  packageName: String,
+  deviceProfile: DeviceProfile,
+  groupCode: String? = null,
+  apiBasePath: String = &quot;/api/v1&quot;,
+  timeout: Duration = 10.seconds,
+)
+
+fun configUrl(profile: DeviceProfile, overrideGroupCode: String? = groupCode): String
+fun deviceUrl(action: String): String
+fun experimentMetricUrl(experimentId: String): String
+fun webSocketUrl(token: String, profile: DeviceProfile): String
+</code></pre>
+<h3>YanHuangKmpClient</h3>
+<pre><code class="language-kotlin">YanHuangKmpClient(
+  configuration: YanHuangConfiguration,
+  httpClient: HttpClient = createDefaultHttpClient(configuration.timeout),
+) : AutoCloseable
+
+val isPrivacyAgreed: Boolean
+val privacyPolicyVersion: String?
+
+fun setPrivacy(
+  agreed: Boolean,
+  policyVersion: String? = null,
+  deviceProfile: DeviceProfile? = null,
+  provider: DeviceProfileProvider? = null,
+)
+
+fun effectiveDeviceProfile(): DeviceProfile
+
+suspend fun fetchConfig(): ConfigSnapshot
+suspend fun fetchGroupConfig(groupCode: String? = null): GroupConfigSnapshot
+suspend fun registerDevice(consent: Boolean = false): DeviceResponse
+suspend fun heartbeat(): DeviceResponse
+suspend fun reportEvents(events: List&lt;TrackEvent&gt;): EventReportResult
+suspend fun reportExperimentMetric(input: ExperimentMetricInput): ExperimentMetricResult
+fun observeConfigUpdates(token: String): Flow&lt;ConfigUpdateEvent&gt;
+override fun close()
+</code></pre>
+<h2>跨平台命名差异</h2>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>iOS</th>
+<th>Android</th>
+<th>Flutter</th>
+<th>KMP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>隐私同意</td>
+<td><code>setPrivacy</code></td>
+<td><code>setPrivacy/requestPrivacy</code></td>
+<td><code>setPrivacy</code></td>
+<td><code>setPrivacy</code></td>
+</tr>
+<tr>
+<td>项目配置</td>
+<td><code>fetchConfig</code></td>
+<td><code>fetchConfig</code></td>
+<td><code>fetchConfig</code></td>
+<td><code>fetchConfig</code></td>
+</tr>
+<tr>
+<td>分组配置</td>
+<td><code>fetchGroupConfig</code></td>
+<td><code>fetchGroupConfig</code></td>
+<td><code>fetchGroupConfig</code></td>
+<td><code>fetchGroupConfig</code></td>
+</tr>
+<tr>
+<td>设备注册</td>
+<td><code>registerDevice</code></td>
+<td><code>registerDevice</code></td>
+<td><code>registerDevice</code></td>
+<td><code>registerDevice</code></td>
+</tr>
+<tr>
+<td>心跳</td>
+<td><code>heartbeat</code></td>
+<td><code>heartbeat</code></td>
+<td><code>heartbeat</code></td>
+<td><code>heartbeat</code></td>
+</tr>
+<tr>
+<td>事件上报</td>
+<td><code>reportEvents</code></td>
+<td><code>reportEvents</code></td>
+<td><code>reportEvents</code></td>
+<td><code>reportEvents</code></td>
+</tr>
+<tr>
+<td>实验指标</td>
+<td><code>reportExperimentMetric</code></td>
+<td><code>reportExperimentMetric</code></td>
+<td><code>reportExperimentMetric</code></td>
+<td><code>reportExperimentMetric</code></td>
+</tr>
+<tr>
+<td>实时配置</td>
+<td><code>observeConfigUpdates</code></td>
+<td><code>observeConfigUpdates</code></td>
+<td><code>observeConfigUpdates</code></td>
+<td><code>observeConfigUpdates</code></td>
+</tr>
+</tbody></table>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item " href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item " href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item " href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item " href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item " href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item " href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item " href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item active" href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item " href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>大厂 CRM 风格界面改造方案</h1>
+<blockquote>
+<p>状态：五个实施阶段已完成代码落地。当前保留现有 React + Ant Design 5 技术栈，未迁移 Element UI，也未拆分微服务。</p>
+</blockquote>
+<h2>1. 设计目标</h2>
+<p>现有页面以传统后台 CRUD 为组织方式，信息层级清楚，但缺少企业 CRM 常见的“客户/对象 360 度视图”、工作流驾驶舱和统一设计语言。改造目标不是简单换配色，而是把界面从“表单集合”升级为“业务运营工作台”。</p>
+<table>
+<thead>
+<tr>
+<th>目标</th>
+<th>验收标准</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>一屏理解业务</td>
+<td>每个核心实体页有概览、趋势、风险和快捷操作</td>
+</tr>
+<tr>
+<td>降低操作成本</td>
+<td>高频任务可在 3 步内完成</td>
+</tr>
+<tr>
+<td>企业级可信感</td>
+<td>信息密度、留白、层级、状态和空状态保持一致</td>
+</tr>
+<tr>
+<td>可审计</td>
+<td>关键操作可追踪，变更差异在流程内可见</td>
+</tr>
+<tr>
+<td>可适配</td>
+<td>1280、1440、1920 宽度均保持布局质量</td>
+</tr>
+</tbody></table>
+<h2>2. 信息架构</h2>
+<pre><code class="language-text">工作台
+├── 我的待办
+├── 项目健康度
+├── 发布动态
+└── 风险提醒
+
+业务中心
+├── 项目管理
+├── 配置中心
+├── AB 实验
+├── 设备与埋点
+├── 数据分析
+└── 审批中心
+
+治理中心
+├── 用户与权限
+├── 通知渠道
+├── 审计日志
+├── 数据保留
+└── 系统设置
+</code></pre>
+<p>侧边栏支持折叠、最近访问和按权限动态显隐。面包屑保留层级，页面内 Tab 承载对象详情。</p>
+<h2>3. 核心页面模式</h2>
+<h3>工作台</h3>
+<p>采用四区布局：</p>
+<ol>
+<li>顶部指标卡：活跃项目、设备总量、在线率、待审批、异常发布。</li>
+<li>趋势区：设备活跃、事件量、实验转化三线联动。</li>
+<li>任务区：待我审批、失败通知、即将到期数据保留策略。</li>
+<li>动态区：发布、回滚、设备异常和项目变更时间线。</li>
+</ol>
+<h3>项目 360</h3>
+<p>项目详情使用“概要 / 配置 / 实验 / 设备 / 分析 / 成员 / 审计”七个 Tab。首屏展示项目健康度、环境状态和最近发布，不在详情页重复完整列表。</p>
+<h3>设备列表</h3>
+<p>列表页改为“筛选面板 + 主表 + 侧边详情”：</p>
+<ul>
+<li>左侧保存常用筛选视图。</li>
+<li>主表支持维度聚合、批量导出、标识重置和匿名化。</li>
+<li>点击设备后打开右侧 Drawer，展示画像、事件流、实验曝光和关联项目。</li>
+<li>维度分析用横向柱状图，类别过多时使用 Top N + 其他。</li>
+</ul>
+<h3>实验详情</h3>
+<p>从报表工具升级为实验决策页：</p>
+<ul>
+<li>顶部固定实验状态、目标指标、运行天数和流量。</li>
+<li>主图展示两组转化率趋势与置信区间。</li>
+<li>指标矩阵展示原始 p 值、校正 p 值、提升幅度和胜出标记。</li>
+<li>右侧展示样本量和风险提示，避免误判。</li>
+</ul>
+<h3>审批详情</h3>
+<p>采用三栏：</p>
+<ul>
+<li>左栏：流程节点、审批人和状态。</li>
+<li>中栏：字段级变更，支持仅看变化字段。</li>
+<li>右栏：风险摘要、关联发布记录和评论。</li>
+</ul>
+<h2>4. 视觉规范</h2>
+<h3>色板</h3>
+<table>
+<thead>
+<tr>
+<th>语义</th>
+<th>建议值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>品牌主色</td>
+<td><code>#1769AA</code></td>
+</tr>
+<tr>
+<td>页面背景</td>
+<td><code>#F5F7FA</code></td>
+</tr>
+<tr>
+<td>容器背景</td>
+<td><code>#FFFFFF</code></td>
+</tr>
+<tr>
+<td>主文本</td>
+<td><code>#1F2933</code></td>
+</tr>
+<tr>
+<td>次要文本</td>
+<td><code>#667085</code></td>
+</tr>
+<tr>
+<td>成功</td>
+<td><code>#12A150</code></td>
+</tr>
+<tr>
+<td>警告</td>
+<td><code>#F79009</code></td>
+</tr>
+<tr>
+<td>危险</td>
+<td><code>#D92D20</code></td>
+</tr>
+<tr>
+<td>边框</td>
+<td><code>#E4E7EC</code></td>
+</tr>
+</tbody></table>
+<h3>间距与组件</h3>
+<ul>
+<li>页面外边距 24 px，模块间距 16 或 24 px。</li>
+<li>卡片圆角 8 px，不使用过重阴影。</li>
+<li>指标卡数字使用 28/32 px，标签使用 13 px。</li>
+<li>表格行高 48 px，紧凑筛选区使用 40 px 控件。</li>
+<li>状态统一使用带圆点的标签，不依赖颜色单独表达含义。</li>
+<li>图标使用同一线性风格，品牌 Logo 仅在顶栏和登录页出现。</li>
+</ul>
+<h2>5. 技术实施</h2>
+<h3>阶段一：设计系统</h3>
+<ul>
+<li>新建 <code>frontend/src/theme/tokens.js</code>，集中颜色、间距、字体、阴影和断点。</li>
+<li>扩展 Ant Design ConfigProvider，移除页面内硬编码色值。</li>
+<li>建立 <code>PageShell</code>、<code>MetricCard</code>、<code>SectionCard</code>、<code>FilterBar</code>、<code>StatusTag</code>、<code>DataTable</code>。</li>
+</ul>
+<h3>阶段二：工作台与项目</h3>
+<ul>
+<li>改造 Dashboard 为任务驾驶舱。</li>
+<li>项目列表增加健康度与最近动态。</li>
+<li>项目详情引入 Tabs 和对象 360 结构。</li>
+</ul>
+<h3>阶段三：设备与数据</h3>
+<ul>
+<li>设备页拆分筛选、图表、表格和详情 Drawer。</li>
+<li>维度统计提供图、表切换和 CSV 导出。</li>
+<li>SQL 页面增加查询历史、字段浏览、结果表格和慢查询提示。</li>
+</ul>
+<h3>阶段四：实验与审批</h3>
+<ul>
+<li>实验详情页接入统计结果。</li>
+<li>审批中心增加字段级 Diff。</li>
+<li>完成跨环境同步冲突预览与回滚入口。</li>
+</ul>
+<h3>阶段五：响应式与无障碍</h3>
+<ul>
+<li>1280 px 以下指标卡改为两列。</li>
+<li>表格关键列固定，侧栏支持折叠。</li>
+<li>所有按钮提供可访问名称，图表提供数据表替代视图。</li>
+</ul>
+<h2>6. 数据与性能约束</h2>
+<ul>
+<li>列表查询默认服务端分页，单页不超过 100 行。</li>
+<li>Dashboard 聚合接口一次返回多个指标，避免首屏并发请求过多。</li>
+<li>图表数据超过 500 点时降采样。</li>
+<li>详情 Drawer 懒加载，关闭后释放订阅。</li>
+<li>大型导出走异步任务，不阻塞浏览器请求。</li>
+</ul>
+<h2>7. 建议新增接口</h2>
+<pre><code class="language-http">GET /api/v1/dashboard/summary
+GET /api/v1/dashboard/activity
+GET /api/v1/projects/{id}/overview
+GET /api/v1/devices/{id}/timeline
+GET /api/v1/approvals/{id}/field-diff
+</code></pre>
+<p>接口可复用现有 service，不要求一次性拆分微服务。</p>
+<h2>8. 实施顺序与风险</h2>
+<p>推荐顺序：设计系统 -&gt; 工作台 -&gt; 项目 -&gt; 设备/数据 -&gt; 实验/审批 -&gt; 响应式。主要风险是 Ant Design 默认主题覆盖不足和旧页面硬编码样式冲突，因此先建立 tokens 和通用组件，再逐页迁移，避免全量重写。</p>
+<h2>9. 最终验收</h2>
+<ul>
+<li>所有高频页面统一使用 PageShell 与 DataTable。</li>
+<li>任意页面可在 3 步内进入核心操作。</li>
+<li>1440 px 下无明显空块、错位和重复标题。</li>
+<li>权限不足时操作入口隐藏或禁用，并有明确原因。</li>
+<li>设备、实验和审批页均能展示数据趋势与对象详情。</li>
+</ul>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

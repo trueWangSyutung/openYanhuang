@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YanHuang 炎黄云配置平台</title>
+  <meta name="description" content="开源云配置、AB 实验、设备治理与遥测平台文档" />
+  <link rel="icon" href="/openYanhuang/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/openYanhuang/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/openYanhuang/index.html"><img src="/openYanhuang/logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <div class="nav-group"><div class="nav-title">开始使用</div><a class="nav-item " href="/openYanhuang/introduction.html">平台简介</a><a class="nav-item " href="/openYanhuang/quickstart.html">快速开始</a><a class="nav-item " href="/openYanhuang/architecture.html">系统架构</a></div><div class="nav-group"><div class="nav-title">平台能力</div><a class="nav-item " href="/openYanhuang/features/configuration.html">云配置</a><a class="nav-item " href="/openYanhuang/features/experiments.html">AB 实验</a><a class="nav-item " href="/openYanhuang/features/devices.html">设备与埋点</a><a class="nav-item " href="/openYanhuang/features/analytics.html">数据分析</a><a class="nav-item " href="/openYanhuang/features/ai.html">AI 助手与成本治理</a><a class="nav-item " href="/openYanhuang/features/security.html">安全与合规</a></div><div class="nav-group"><div class="nav-title">客户端 SDK</div><a class="nav-item " href="/openYanhuang/sdk/overview.html">SDK 总览</a><a class="nav-item " href="/openYanhuang/sdk/interfaces.html">SDK 接口</a><a class="nav-item " href="/openYanhuang/sdk/permissions.html">SDK 权限</a><a class="nav-item " href="/openYanhuang/sdk/ios.html">iOS SDK</a><a class="nav-item " href="/openYanhuang/sdk/android.html">Android SDK</a><a class="nav-item " href="/openYanhuang/sdk/flutter.html">Flutter SDK</a><a class="nav-item " href="/openYanhuang/sdk/kmp.html">KMP SDK</a><a class="nav-item " href="/openYanhuang/sdk/android-demo.html">Android Demo</a></div><div class="nav-group"><div class="nav-title">协议与合规</div><a class="nav-item " href="/openYanhuang/legal/user-agreement.html">用户协议</a><a class="nav-item " href="/openYanhuang/legal/privacy.html">隐私政策</a><a class="nav-item " href="/openYanhuang/legal/compliance.html">合规开发</a><a class="nav-item " href="/openYanhuang/legal/integration-agreement.html">接入协议</a></div><div class="nav-group"><div class="nav-title">部署运维</div><a class="nav-item " href="/openYanhuang/deployment/docker.html">Docker 部署</a><a class="nav-item " href="/openYanhuang/deployment/binary.html">二进制部署</a><a class="nav-item " href="/openYanhuang/deployment/kubernetes.html">Kubernetes 部署</a><a class="nav-item active" href="/openYanhuang/deployment/sql-analytics.html">SQL 分析库</a></div><div class="nav-group"><div class="nav-title">项目</div><a class="nav-item " href="/openYanhuang/project/roadmap.html">路线图</a><a class="nav-item " href="/openYanhuang/project/ui-redesign.html">CRM 界面方案</a><a class="nav-item " href="/openYanhuang/project/ai-skills.html">AI 用户技能</a><a class="nav-item " href="/openYanhuang/project/contributing.html">贡献指南</a><a class="nav-item " href="/openYanhuang/project/security.html">安全策略</a></div>
+    </aside>
+    <main class="content">
+      <article><h1>SQL 分析库配置</h1>
+<p>SQL 分析接口应使用只读数据库连接，避免与配置写入和事件导入争用资源。</p>
+<h2>PostgreSQL 只读角色</h2>
+<p>推荐直接运行部署脚本（可重复执行，自动处理分区授权）：</p>
+<pre><code class="language-bash">bash deploy/binary/provision-analytics.sh
+</code></pre>
+<p>它等价于下面的手工 SQL。关键点：<code>ALTER DEFAULT PRIVILEGES</code> 必须针对<strong>创建分区的业务角色</strong>（默认 <code>yanhuang</code>），否则按天新建的 <code>device_events</code>、<code>experiment_metric_reports</code> 分区不会自动获得 SELECT，查询会报 <code>permission denied for table device_events</code>。</p>
+<pre><code class="language-sql">CREATE ROLE yanhuang_analytics LOGIN PASSWORD &#39;replace-me&#39;;
+ALTER ROLE yanhuang_analytics SET statement_timeout = &#39;5s&#39;;
+ALTER ROLE yanhuang_analytics SET default_transaction_read_only = on;
+GRANT CONNECT ON DATABASE yanhuang TO yanhuang_analytics;
+GRANT USAGE ON SCHEMA public TO yanhuang_analytics;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO yanhuang_analytics;
+-- 必须 FOR ROLE yanhuang（应用实际使用的连接角色），不是运行授权命令的超级用户
+ALTER DEFAULT PRIVILEGES FOR ROLE yanhuang IN SCHEMA public
+  GRANT SELECT ON TABLES TO yanhuang_analytics;
+</code></pre>
+<p>密码应替换为强随机值并只写入服务器环境变量文件。若已存在旧角色但缺少新分区权限，重跑脚本或手工执行 <code>GRANT SELECT ON ALL TABLES IN SCHEMA public TO yanhuang_analytics;</code> 即可补齐。</p>
+<h2>服务环境变量</h2>
+<pre><code class="language-bash">YANHUANG_ANALYTICS_DATABASE_DSN=&quot;postgres://yanhuang_analytics:replace-me@127.0.0.1:5432/yanhuang?sslmode=disable&quot;
+YANHUANG_ANALYTICS_MAX_ROWS=1000
+YANHUANG_ANALYTICS_TIMEOUT_SECONDS=5
+YANHUANG_ANALYTICS_CACHE_TTL_SECONDS=30
+</code></pre>
+<p>未设置 <code>YANHUANG_ANALYTICS_DATABASE_DSN</code> 时，接口返回分析库未配置提示，管理端仍可使用预聚合统计。</p>
+<h2>可查询对象</h2>
+<p>默认允许查询：</p>
+<ul>
+<li><code>devices</code></li>
+<li><code>device_events</code></li>
+<li><code>experiment_metric_reports</code></li>
+<li><code>device_dimension_stats</code></li>
+<li><code>analytics_device_daily</code></li>
+<li><code>analytics_event_daily</code></li>
+<li><code>apps</code></li>
+<li><code>projects</code></li>
+<li><code>experiments</code></li>
+<li><code>variants</code></li>
+</ul>
+<p>扩展白名单前需确认表的租户边界和字段是否可公开。事件表应使用日期范围，避免无界扫描。</p>
+</article>
+      <footer>YanHuang 炎黄云配置平台 · 2026</footer>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      document.querySelectorAll('pre code.language-mermaid').forEach((block) => {
+        const holder = document.createElement('div');
+        holder.className = 'mermaid';
+        holder.textContent = block.textContent;
+        block.closest('pre').replaceWith(holder);
+      });
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    }
+  </script>
+  <script src="/openYanhuang/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+document.querySelectorAll('a[href$=".md"]').forEach((a)=>{a.href=a.getAttribute('href').replace(/\.md$/,'.html')});
