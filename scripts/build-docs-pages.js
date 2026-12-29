@@ -119,6 +119,7 @@ function pageLabel(page) {
     'deployment/sql-analytics': 'SQL 分析库',
     'project/roadmap': '路线图',
     'project/ui-redesign': 'CRM 界面方案',
+    'project/ai-skills': 'AI 用户技能',
     'project/contributing': '贡献指南',
     'project/security': '安全策略',
   };

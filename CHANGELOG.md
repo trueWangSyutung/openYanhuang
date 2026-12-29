@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - 审批模板市场、官方内置模板、项目安装和字段级变更审查接口
 - Flutter SDK：隐私门控、配置/实验、设备注册、心跳、KV 埋点、10 MiB 本地校验和 WebSocket 订阅
 - Kotlin Multiplatform SDK：Android/iOS 共享客户端、Ktor HTTP/WebSocket、协程接口与平台时间实现
+- GitHub Pages AI 用户技能文档和 `scripts/install-project-skills.sh`
 - React 管理端数据分析页面、跨环境同步差异页面、设备隐私操作、审批模板安装和字段差异弹窗
 - 大厂 CRM 风格界面改造：统一设计 Token、PageShell、MetricCard、SectionCard、FilterBar、StatusTag、DataTable
 - 运营工作台、项目 360、设备 360 Drawer、实验决策看板、审批字段差异和响应式登录页

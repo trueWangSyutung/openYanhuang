@@ -223,6 +223,19 @@ openYanhuang/
 └── docs                    # API、架构与部署文档
 ```
 
+- [AI 用户技能](https://truewangsyutung.github.io/openYanhuang/project/ai-skills.html)
+- [GitHub Pages 文档](https://truewangsyutung.github.io/openYanhuang/)
+
+## AI 用户技能
+
+`skills/` 提供面向 SDK 接入和项目管理的 AI Skills：
+
+```bash
+bash scripts/install-project-skills.sh
+```
+
+安装后可使用 `/yanhuang-sdk-integration`、`/yanhuang-configuration-management`、`/yanhuang-ab-experiment`、`/yanhuang-device-telemetry`、`/yanhuang-analytics-export` 和 `/yanhuang-deployment-operations`。
+
 ## 客户端 SDK
 
 ### iOS

@@ -59,6 +59,7 @@ dist/
 # Local documentation workspace (not committed)
 /docs-site/
 /docs-preview/
+/.qoder/
 
 # iOS / Swift Package
 sdk/ios/.build/
