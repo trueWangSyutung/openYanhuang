@@ -5,16 +5,13 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
-	"github.com/pganalyze/pg_query_go/v6"
 	"github.com/yanhuang/yanhuang/internal/cache"
 	"github.com/yanhuang/yanhuang/internal/repository"
-	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // AnalyticsService 受控 SQL 分析查询服务
@@ -170,9 +167,23 @@ type safeQuery struct {
 
 func sanitizeAnalyticsSQL(raw string, requestedLimit, maxLimit int) (safeQuery, error) {
 	sqlText := strings.TrimSpace(raw)
+	if len(sqlText) > 20000 {
+		return safeQuery{}, fmt.Errorf("%w: SQL statement is too long", ErrInvalidParam)
+	}
 	sqlText = strings.TrimRight(sqlText, ";")
 	if sqlText == "" {
 		return safeQuery{}, fmt.Errorf("%w: sql is required", ErrInvalidParam)
+	}
+	sqlText, err := stripAnalyticsSQLComments(sqlText)
+	if err != nil {
+		return safeQuery{}, err
+	}
+	tokens, err := tokenizeAnalyticsSQL(sqlText)
+	if err != nil {
+		return safeQuery{}, err
+	}
+	if err := validateAnalyticsSQLTokens(tokens); err != nil {
+		return safeQuery{}, err
 	}
 	limit := requestedLimit
 	if limit <= 0 {
@@ -181,133 +192,10 @@ func sanitizeAnalyticsSQL(raw string, requestedLimit, maxLimit int) (safeQuery, 
 	if limit > maxLimit {
 		limit = maxLimit
 	}
-
-	parseResult, err := pg_query.Parse(sqlText)
-	if err != nil {
-		return safeQuery{}, fmt.Errorf("%w: SQL parse failed", ErrInvalidParam)
-	}
-	if len(parseResult.Stmts) != 1 {
-		return safeQuery{}, fmt.Errorf("%w: only one SELECT statement is allowed", ErrInvalidParam)
-	}
-	payload, err := protojson.Marshal(parseResult)
-	if err != nil {
-		return safeQuery{}, err
-	}
-	var tree map[string]any
-	if err := json.Unmarshal(payload, &tree); err != nil {
-		return safeQuery{}, err
-	}
-	stmts, ok := tree["stmts"].([]any)
-	if !ok || len(stmts) != 1 {
-		return safeQuery{}, fmt.Errorf("%w: unsupported SQL structure", ErrInvalidParam)
-	}
-	root, ok := stmts[0].(map[string]any)
-	if !ok {
-		return safeQuery{}, fmt.Errorf("%w: unsupported SQL structure", ErrInvalidParam)
-	}
-	statement, ok := root["stmt"].(map[string]any)
-	if !ok {
-		return safeQuery{}, fmt.Errorf("%w: statement node missing", ErrInvalidParam)
-	}
-	if len(statement) != 1 {
-		return safeQuery{}, fmt.Errorf("%w: only SELECT statements are allowed", ErrInvalidParam)
-	}
-	if _, ok := statement["SelectStmt"]; !ok {
-		return safeQuery{}, fmt.Errorf("%w: only SELECT statements are allowed", ErrInvalidParam)
-	}
-	if err := inspectAnalyticsAST(statement); err != nil {
-		return safeQuery{}, err
-	}
 	return safeQuery{
 		sql:   fmt.Sprintf("SELECT * FROM (%s) AS yanhuang_analytics_query LIMIT %d", sqlText, limit),
 		limit: limit,
 	}, nil
-}
-
-func inspectAnalyticsAST(node any) error {
-	switch typed := node.(type) {
-	case map[string]any:
-		for key, value := range typed {
-			if isForbiddenASTKey(key) {
-				return fmt.Errorf("%w: SQL feature %s is not allowed", ErrInvalidParam, key)
-			}
-			if key == "RangeVar" {
-				table := firstStringValue(value, "relname")
-				if table == "" {
-					return fmt.Errorf("%w: unresolved table reference", ErrInvalidParam)
-				}
-				lower := strings.ToLower(table)
-				if !allowedAnalyticsTables[lower] {
-					return fmt.Errorf("%w: table %q is not allowed", ErrForbidden, table)
-				}
-			}
-			if key == "funcname" {
-				if containsDangerousFunction(value) {
-					return fmt.Errorf("%w: function call is not allowed", ErrForbidden)
-				}
-			}
-			if err := inspectAnalyticsAST(value); err != nil {
-				return err
-			}
-		}
-	case []any:
-		for _, item := range typed {
-			if err := inspectAnalyticsAST(item); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func isForbiddenASTKey(key string) bool {
-	switch key {
-	case "CopyStmt", "InsertStmt", "UpdateStmt", "DeleteStmt", "CreateStmt", "CreateTableAs",
-		"DropStmt", "AlterTableStmt", "TransactionStmt", "VariableSetStmt", "VariableShowStmt",
-		"LockStmt", "GrantStmt", "ClosePortalStmt", "FetchStmt", "DoStmt", "CallStmt",
-		"withClause", "intoClause", "lockingClause":
-		return true
-	default:
-		return false
-	}
-}
-
-func firstStringValue(value any, key string) string {
-	object, ok := value.(map[string]any)
-	if !ok {
-		return ""
-	}
-	raw, ok := object[key].(string)
-	if !ok {
-		return ""
-	}
-	return raw
-}
-
-func containsDangerousFunction(value any) bool {
-	items, ok := value.([]any)
-	if !ok {
-		return false
-	}
-	var names []string
-	for _, item := range items {
-		object, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
-		if str, ok := object["String"].(map[string]any); ok {
-			if name, ok := str["sval"].(string); ok {
-				names = append(names, strings.ToLower(name))
-			}
-		}
-	}
-	joined := strings.Join(names, ".")
-	for _, forbidden := range []string{"pg_", "lo_import", "lo_export", "dblink", "pg_sleep", "query_to_xml"} {
-		if strings.Contains(joined, forbidden) {
-			return true
-		}
-	}
-	return false
 }
 
 func analyticsCacheKey(query string, limit int) string {
