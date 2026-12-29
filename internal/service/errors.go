@@ -7,6 +7,7 @@ var (
 	ErrCodeAlreadyExists   = errors.New("code already exists")
 	ErrKeyAlreadyExists    = errors.New("key already exists")
 	ErrInvalidStatus       = errors.New("invalid status transition")
+	ErrConflict            = errors.New("sync conflict detected")
 	ErrUnauthorized        = errors.New("unauthorized")
 	ErrForbidden           = errors.New("forbidden")
 	ErrInvalidParam        = errors.New("invalid parameter")

@@ -68,10 +68,12 @@ final class YanHuangSDKTests: XCTestCase {
             packageName: "com.example.demo",
             deviceProfile: DeviceProfile(
                 deviceID: "device-1",
+                manufacturer: "Apple",
                 brand: "Apple",
                 model: "iPhone",
                 os: "iOS",
                 osVersion: "17.0",
+                romVersion: nil,
                 appVersion: "2.0.0"
             ),
             groupCode: groupCode
@@ -170,10 +172,12 @@ final class YanHuangSDKTests: XCTestCase {
         XCTAssertEqual(items["app_key"], "ak_demo")
         XCTAssertEqual(items["package_name"], "com.example.demo")
         XCTAssertEqual(items["device_id"], "device-1")
+        XCTAssertEqual(items["device_manufacturer"], "Apple")
         XCTAssertEqual(items["device_brand"], "Apple")
         XCTAssertEqual(items["device_model"], "iPhone")
         XCTAssertEqual(items["device_os"], "iOS")
         XCTAssertEqual(items["device_os_version"], "17.0")
+        XCTAssertNil(items["device_rom_version"])
         XCTAssertEqual(items["app_version"], "2.0.0")
     }
 
@@ -409,10 +413,12 @@ final class YanHuangSDKTests: XCTestCase {
               "environment":"production",
               "device_id":"device-1",
               "app_id":"app-uuid",
+              "manufacturer":"Apple",
               "brand":"Apple",
               "model":"iPhone",
               "os":"iOS",
               "os_version":"17.0",
+              "rom_version":null,
               "app_version":"2.0.0",
               "status":"registered",
               "consent_granted":true,

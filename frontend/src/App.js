@@ -16,6 +16,7 @@ import UserList from './pages/UserList';
 import SubUserPermissions from './pages/SubUserPermissions';
 import AppList from './pages/AppList';
 import DeviceList from './pages/DeviceList';
+import AnalyticsPage from './pages/AnalyticsPage';
 import EnvironmentList from './pages/EnvironmentList';
 import IPGroupList from './pages/IPGroupList';
 import PlatformSettings from './pages/PlatformSettings';
@@ -51,6 +52,7 @@ function App() {
             <Route path="projects/:projectId/experiments" element={<ExperimentList />} />
             <Route path="projects/:projectId/apps" element={<AppList />} />
             <Route path="devices" element={<DeviceList />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="environments" element={<EnvironmentList />} />
             <Route path="ip-groups" element={<IPGroupList />} />
             <Route path="platform-settings" element={<PlatformSettings />} />

@@ -27,8 +27,10 @@ type Handler struct {
 	IPGroup          IPGroupHandler
 	Notification     NotificationHandler
 	ApprovalRule     ApprovalRuleHandler
+	ApprovalTemplate ApprovalTemplateHandler
 	ExperimentMetric ExperimentMetricHandler
 	Role             RoleHandler
+	Analytics        AnalyticsHandler
 }
 
 // New 创建处理器实例
@@ -54,8 +56,10 @@ func New(svc *service.Service, hub *realtime.Hub) *Handler {
 	h.IPGroup = NewIPGroupHandler(h)
 	h.Notification = NewNotificationHandler(h)
 	h.ApprovalRule = NewApprovalRuleHandler(h)
+	h.ApprovalTemplate = NewApprovalTemplateHandler(h)
 	h.ExperimentMetric = NewExperimentMetricHandler(h)
 	h.Role = NewRoleHandler(svc)
+	h.Analytics = NewAnalyticsHandler(svc)
 
 	return h
 }

@@ -122,10 +122,12 @@ public final class YanHuangConfiguration {
         url.addQueryParameter("app_key", appKey);
         url.addQueryParameter("package_name", packageName);
         url.addQueryParameter("device_id", profile.getDeviceId());
+        addQueryParameter(url, "device_manufacturer", profile.getManufacturer());
         addQueryParameter(url, "device_brand", profile.getBrand());
         addQueryParameter(url, "device_model", profile.getModel());
         addQueryParameter(url, "device_os", profile.getOs());
         addQueryParameter(url, "device_os_version", profile.getOsVersion());
+        addQueryParameter(url, "device_rom_version", profile.getRomVersion());
         addQueryParameter(url, "app_version", profile.getAppVersion());
         return url.build().toString();
     }

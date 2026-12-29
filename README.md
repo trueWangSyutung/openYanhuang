@@ -22,7 +22,7 @@
 
 ## 项目定位
 
-炎黄为需要远程管理客户端配置、灰度发布和 A/B 实验的团队提供一体化平台。后端使用 Go + Gin + GORM，管理端使用 React 18 + Ant Design 5，并提供 iOS、Android SDK；配置、实验、设备和遥测数据统一存储于 PostgreSQL，事件与指标采用按日分区设计以支撑持续增长的数据量。
+炎黄为需要远程管理客户端配置、灰度发布和 A/B 实验的团队提供一体化平台。后端使用 Go + Gin + GORM，管理端使用 React 18 + Ant Design 5，并提供 iOS、Android、Flutter 和 Kotlin Multiplatform SDK；配置、实验、设备和遥测数据统一存储于 PostgreSQL，事件与指标采用按日分区设计以支撑持续增长的数据量。
 
 > 默认管理员为 `admin / admin`，首次登录必须修改密码。生产环境必须启用 HTTPS，并且不得提交任何真实凭据。
 
@@ -32,10 +32,10 @@
 | --- | --- |
 | 配置中心 | Number/String/Boolean 配置项、配置组合、值约束、版本历史、回滚、发布与归档 |
 | 放量策略 | 设备品牌/型号/系统/版本、CIDR、IP 地址组、国家/省份/城市、比例分桶、优先级、生效窗口 |
-| AB 实验 | 多变体流量权重、设备哈希分桶、定向条件、实验生命周期、指标看板与胜出推荐 |
-| 设备治理 | SDK 隐私授权、设备注册、心跳、在线状态、存活率、DAU/WAU/MAU、新增趋势 |
-| 埋点与指标 | KV 事件批量上报、单个 value 10 MiB 限制、事件分区、幂等指标上报、日分区清理 |
-| 流程治理 | 串行/并行/任一审批、超时自动通过/驳回、Webhook/邮件/钉钉/飞书/企业微信通知 |
+| AB 实验 | 多变体流量权重、设备哈希分桶、定向条件、实验生命周期、置信区间、BH 校正、贝叶斯胜出概率、指标看板与胜出推荐 |
+| 设备治理 | SDK 隐私授权、设备注册、心跳、在线状态、存活率、DAU/WAU/MAU、新增趋势、厂商/品牌/型号/系统/ROM 维度统计 |
+| 埋点与指标 | KV 事件批量上报、单个 value 10 MiB 限制、事件分区、幂等指标上报、受控 SQL、漏斗、留存、事件属性和 CSV 导出 |
+| 流程治理 | 串行/并行/任一审批、超时自动通过/驳回、Webhook/邮件/钉钉/飞书/企业微信通知、审批模板市场与字段级变更审查 |
 | 多租户安全 | JWT、TOTP 2FA、RBAC、项目级角色、跨项目归属校验、App Key 验证、审计日志 |
 | 实时推送 | WebSocket 配置变更订阅、Redis Pub/Sub 多副本广播、连接权限与 Origin 校验 |
 | 云原生运维 | Docker Compose、Nginx、宝塔、Kubernetes 前后端清单、Prometheus、OpenTelemetry |
@@ -89,6 +89,8 @@ make test-frontend
 cd frontend && CI=true npm run build
 cd sdk/ios && swift test
 cd sdk/android && ANDROID_HOME=/path/to/android-sdk ./gradlew test assembleRelease
+cd sdk/flutter && flutter test
+cd sdk/kmp && ./gradlew jvmTest compileKotlinIosSimulatorArm64
 ```
 
 ## 架构
@@ -97,6 +99,8 @@ cd sdk/android && ANDROID_HOME=/path/to/android-sdk ./gradlew test assembleRelea
 flowchart LR
     IOS["iOS SDK"] --> API["Go API"]
     Android["Android SDK"] --> API
+    Flutter["Flutter SDK"] --> API
+    KMP["KMP SDK"] --> API
     Browser["React Admin"] --> Nginx["Nginx"]
     Nginx --> API
     Nginx --> WS["WebSocket Hub"]
@@ -130,6 +134,8 @@ openYanhuang/
 ├── frontend/src/pages      # Ant Design 管理页面
 ├── sdk/ios                 # Swift Package
 ├── sdk/android             # Android Library + AAR
+├── sdk/flutter             # Flutter / Dart SDK
+├── sdk/kmp                 # Kotlin Multiplatform SDK
 ├── sdk/android-demo        # Android Demo App
 ├── deploy/baota            # 宝塔部署指南与 Nginx/SQL
 ├── deploy/kubernetes       # API、数据库、Redis、前端清单
@@ -199,14 +205,51 @@ ExperimentMetricResult metric = client.reportExperimentMetric(
 );
 ```
 
-SDK 隐私规则：
+### Flutter
+
+```dart
+final client = YanHuangClient(YanHuangConfiguration(
+  baseUrl: 'https://config.example.com',
+  projectId: 'project-uuid',
+  environment: 'production',
+  appKey: 'your-app-key',
+  packageName: 'com.example.app',
+  deviceProfile: const DeviceProfile(deviceId: 'custom-device-id'),
+));
+
+client.setPrivacy(agreed: true, policyVersion: '2026-12-29');
+final snapshot = await client.fetchGroupConfig(groupCode: 'homepage_recommend');
+await client.reportEvents([
+  TrackEvent(name: 'checkout.completed', properties: {'currency': 'CNY'}),
+]);
+```
+
+### Kotlin Multiplatform
+
+```kotlin
+val client = YanHuangKmpClient(
+  YanHuangConfiguration(
+    baseUrl = "https://config.example.com",
+    projectId = "project-uuid",
+    environment = "production",
+    appKey = "your-app-key",
+    packageName = "com.example.app",
+    deviceProfile = DeviceProfile(deviceId = "custom-device-id"),
+  ),
+)
+
+client.setPrivacy(agreed = true, policyVersion = "2026-12-29")
+val snapshot = client.fetchGroupConfig("homepage_recommend")
+```
+
+### SDK 隐私规则
 
 - 用户同意前禁止配置读取、订阅、设备注册、心跳和事件上传。
 - 设备品牌、型号、系统版本与应用版本在每次请求前实时采集，不复用过期档案。
 - 撤回授权会清除 SDK 自动采集的设备档案并阻断后续请求。
 - 后端仍要求设备注册显式传入 `consent=true`；服务端可进一步禁用或硬删除设备。
 
-详细文档：[iOS SDK](sdk/ios/README.md) · [Android SDK](sdk/android/README.md) · [Android Demo](sdk/android-demo/README.md)
+详细文档：[iOS SDK](sdk/ios/README.md) · [Android SDK](sdk/android/README.md) · [Flutter SDK](sdk/flutter/README.md) · [KMP SDK](sdk/kmp/README.md) · [Android Demo](sdk/android-demo/README.md)
 
 ## API 摘要
 
@@ -219,6 +262,13 @@ SDK 隐私规则：
 | KV 埋点 | `POST /api/v1/device/{project_id}/{environment}/events` |
 | 实验指标 | `POST /api/v1/metrics/experiments/{experiment_id}/reports` |
 | 设备指标 | `GET /api/v1/devices/stats` |
+| 设备维度 | `GET /api/v1/devices/dimensions` |
+| 受控 SQL 分析 | `POST /api/v1/analytics/sql/query` |
+| 漏斗、留存与属性 | `POST /api/v1/analytics/funnels` · `retention` · `event-properties` |
+| CSV 数据导出 | `POST /api/v1/analytics/exports` |
+| 设备标识重置/匿名化 | `POST /api/v1/devices/{id}/identifier/reset` · `POST /api/v1/devices/{id}/anonymize` |
+| 跨环境同步 | `POST /api/v1/projects/{id}/environments/sync/preview` · `sync` · `sync-records` · rollback |
+| 审批模板与字段审查 | `GET /api/v1/approval-templates` · `POST /api/v1/approvals/{id}/field-diff` |
 | 子用户与角色 | `GET /api/v1/roles` · `PUT /api/v1/users/{user_id}/roles` |
 | 实时推送 | `WS /api/v1/ws/configs/{project_id}/{environment}` |
 | Prometheus | `GET /metrics` |
@@ -239,7 +289,9 @@ SDK 隐私规则：
 ## 数据与合规设计
 
 - 埋点与实验指标按 UTC 日分区，支持批量写入、过期分区清理和幂等上报。
-- 设备数据仅在用户授权后创建，管理端支持禁用、软删除和硬删除。
+- 设备数据仅在用户授权后创建，管理端支持禁用、软删除、标识重置和匿名化。
+- 分析 SQL 采用 PostgreSQL AST 校验、表白名单、只读连接、超时和结果缓存。
+- 审计日志支持保留策略、检索和合规 CSV 导出。
 - 事件列表默认不返回 KV payload，减少管理查询造成的数据暴露。
 - 通知 Token、SMTP 密码、TOTP Secret、AppSecret 使用 AES-GCM 加密存储。
 - 项目资源访问同时校验角色权限与项目归属。
@@ -247,8 +299,8 @@ SDK 隐私规则：
 
 已知边界：
 
-- 实验显著性目前采用大样本 Welch z 近似，不包含贝叶斯分析、多重比较校正或自动实施胜出变体。
-- 跨环境同步不包含冲突预览、增量差异对比与一键回滚。
+- 实验分析提供大样本 Welch 检验、置信区间、Benjamini-Hochberg 校正与 Beta/正态近似贝叶斯胜出概率；自动实施胜出变体仍未提供。
+- 跨环境同步已支持差异预览、冲突提示和记录回滚；配置项仍按项目级键唯一模型执行。
 - IP 地理能力在未挂载数据库时仅保留精确 IP、CIDR 和地址组匹配。
 
 ## 配置参数
@@ -288,6 +340,8 @@ cd frontend && CI=true npm run build
 ```bash
 cd sdk/ios && swift test
 cd sdk/android && ANDROID_HOME=/path/to/android-sdk ./gradlew test assembleRelease
+cd sdk/flutter && flutter test
+cd sdk/kmp && ./gradlew jvmTest compileKotlinIosSimulatorArm64
 ```
 
 ## 版本发布

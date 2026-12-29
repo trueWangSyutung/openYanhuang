@@ -1,7 +1,7 @@
 # 炎黄云配置平台 - API 接口文档
 
-> 版本：v1.1  
-> 更新时间：2026-12-28  
+> 版本：v1.2  
+> 更新时间：2026-12-29  
 > Base URL：`http://your-domain:8080/api/v1`
 
 ---
@@ -28,6 +28,10 @@
 18. [实验指标看板与胜出推荐](#18-实验指标看板与胜出推荐)
 19. [安全、可观测性与运维接口](#19-安全可观测性与运维接口)
 20. [子用户与自定义角色权限](#20-子用户与自定义角色权限)
+21. [受控 SQL 分析与数据导出](#21-受控-sql-分析与数据导出)
+22. [跨环境同步冲突预览与回滚](#22-跨环境同步冲突预览与回滚)
+23. [设备标识重置与匿名化](#23-设备标识重置与匿名化)
+24. [审批模板市场与字段级变更审查](#24-审批模板市场与字段级变更审查)
 
 ---
 
@@ -2237,3 +2241,234 @@ YANHUANG_SECURITY_ENCRYPTION_KEY='<32 字节密钥的 base64 编码>'
 | paused | 已暂停 |
 | concluded | 已结束 |
 | terminated | 已终止
+---
+
+## 21. 受控 SQL 分析与数据导出
+
+权限：`analytics:read`。
+
+### 21.1 SQL 查询
+
+```http
+POST /api/v1/analytics/sql/query
+Content-Type: application/json
+
+{
+  "sql": "SELECT manufacturer, COUNT(*) AS devices FROM devices GROUP BY manufacturer",
+  "limit": 100
+}
+```
+
+服务端限制：
+
+- 只允许单条 `SELECT`。
+- 通过 PostgreSQL AST 解析，拒绝 DML、DDL、COPY、锁、事务和 `SELECT INTO`。
+- 只允许查询分析表白名单。
+- 拒绝 `pg_*`、大对象、外部查询等危险函数。
+- 强制行数上限、语句超时和只读事务。
+- 结果按 SQL 与 limit 哈希短期缓存。
+
+### 21.2 漏斗
+
+```http
+POST /api/v1/analytics/funnels
+
+{
+  "project_id": "uuid",
+  "environment": "production",
+  "start_time": "2026-12-22T00:00:00Z",
+  "end_time": "2026-12-29T00:00:00Z",
+  "window_hours": 24,
+  "steps": [
+    {"event_name": "demo_view_product"},
+    {"event_name": "demo_add_cart"},
+    {"event_name": "demo_checkout_completed", "property_key": "currency", "property_value": "CNY"}
+  ]
+}
+```
+
+### 21.3 留存
+
+```http
+POST /api/v1/analytics/retention
+
+{
+  "project_id": "uuid",
+  "environment": "production",
+  "start_time": "2026-12-01T00:00:00Z",
+  "end_time": "2026-12-29T00:00:00Z",
+  "windows": [1, 3, 7, 14, 30]
+}
+```
+
+### 21.4 事件属性
+
+```http
+POST /api/v1/analytics/event-properties
+
+{
+  "project_id": "uuid",
+  "environment": "production",
+  "event_name": "demo_checkout_completed",
+  "property_key": "currency",
+  "start_time": "2026-12-22T00:00:00Z",
+  "end_time": "2026-12-29T00:00:00Z",
+  "limit": 20
+}
+```
+
+### 21.5 CSV 导出
+
+```http
+POST /api/v1/analytics/exports?format=csv
+
+{
+  "project_id": "uuid",
+  "environment": "production",
+  "table_name": "device_events",
+  "columns": ["event_id", "device_id", "event_name", "event_time", "payload"],
+  "filters": {"event_name": "demo_checkout_completed"},
+  "start_time": "2026-12-22T00:00:00Z",
+  "end_time": "2026-12-29T00:00:00Z",
+  "limit": 1000
+}
+```
+
+不带 `format=csv` 时返回 JSON。导出表与字段均使用服务端白名单。
+
+---
+
+## 22. 跨环境同步冲突预览与回滚
+
+### 22.1 同步预览
+
+```http
+POST /api/v1/projects/{project_id}/environments/sync/preview
+
+{
+  "source_environment": "staging",
+  "target_environment": "production"
+}
+```
+
+返回：
+
+```json
+{
+  "source_environment": "staging",
+  "target_environment": "production",
+  "summary": {"total": 8, "created": 1, "updated": 4, "unchanged": 1, "conflict": 2},
+  "conflicts": [],
+  "configs": [],
+  "strategies": []
+}
+```
+
+### 22.2 应用同步
+
+```http
+POST /api/v1/projects/{project_id}/environments/sync
+
+{
+  "source_environment": "staging",
+  "target_environment": "production",
+  "force": false
+}
+```
+
+存在冲突时返回 `409 Conflict`，错误信息包含冲突资源 JSON。`force=true` 才会覆盖目标环境。成功返回 `sync_id`。
+
+### 22.3 查询同步记录
+
+```http
+GET /api/v1/projects/{project_id}/environments/sync-records?page=1&page_size=20
+```
+
+### 22.4 回滚
+
+```http
+POST /api/v1/environments/sync-records/{sync_id}/rollback
+```
+
+回滚恢复同步前的配置版本与策略快照，并删除本次新增的配置项/策略。
+
+---
+
+## 23. 设备标识重置与匿名化
+
+权限：`device:manage`。
+
+### 23.1 重置设备标识
+
+```http
+POST /api/v1/devices/{device_record_id}/identifier/reset
+
+{
+  "device_id": "new-app-owned-id"
+}
+```
+
+`device_id` 可省略，服务端生成新 UUID。历史事件仍保留原标识，避免错误归因。
+
+### 23.2 匿名化设备
+
+```http
+POST /api/v1/devices/{device_record_id}/anonymize
+```
+
+服务端在一个事务内：
+
+- 将设备和历史事件/实验指标关联迁移到随机匿名标识；
+- 清除厂商、品牌、型号、系统版本、ROM 和应用版本；
+- 将设备状态设为 `disabled`，清除最后在线时间和授权状态；
+- 从事件属性与指标 metadata 删除常见的 `user_id`、`account_id`、`email`、`phone`。
+
+---
+
+## 24. 审批模板市场与字段级变更审查
+
+### 24.1 模板列表
+
+```http
+GET /api/v1/approval-templates?page=1&page_size=20&search=生产
+```
+
+### 24.2 创建模板
+
+```http
+POST /api/v1/approval-templates
+
+{
+  "name": "生产双人串行审批",
+  "code": "production_two_person_custom",
+  "category": "发布管理",
+  "approval_type": "config_publish",
+  "environment": "*",
+  "priority": "high",
+  "mode": "serial",
+  "timeout_seconds": 86400,
+  "timeout_action": "hold",
+  "definition": {
+    "steps": [
+      {"order": 1, "role_code": "config_manager", "required": true},
+      {"order": 2, "role_code": "super_admin", "required": true}
+    ]
+  }
+}
+```
+
+### 24.3 安装到项目
+
+```http
+POST /api/v1/projects/{project_id}/approval-templates/{template_id}/install
+```
+
+安装会在当前项目创建普通审批规则，后续可独立编辑。
+
+### 24.4 字段级变更审查
+
+```http
+GET /api/v1/approvals/{ticket_id}/field-diff
+```
+
+返回按字段名排序的 `before`、`after` 与 `kind`（added/removed/changed）列表，供审批人逐项审查，避免只比较最终 JSON。

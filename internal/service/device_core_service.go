@@ -46,10 +46,12 @@ func (s *deviceService) Register(ctx context.Context, req DeviceRegistrationRequ
 			Environment:    req.Environment,
 			DeviceID:       req.DeviceID,
 			AppID:          app.ID,
+			Manufacturer:   truncate(req.Manufacturer, 64),
 			Brand:          truncate(req.Brand, 64),
 			Model:          truncate(req.Model, 128),
 			OS:             truncate(req.OS, 32),
 			OSVersion:      truncate(req.OSVersion, 64),
+			ROMVersion:     truncate(req.ROMVersion, 64),
 			AppVersion:     truncate(req.AppVersion, 64),
 			Status:         "registered",
 			ConsentGranted: true,
@@ -71,10 +73,12 @@ func (s *deviceService) Register(ctx context.Context, req DeviceRegistrationRequ
 	device.AppID = app.ID
 	device.ConsentGranted = true
 	device.Status = "registered"
+	device.Manufacturer = firstNonEmpty(truncate(req.Manufacturer, 64), device.Manufacturer)
 	device.Brand = firstNonEmpty(truncate(req.Brand, 64), device.Brand)
 	device.Model = firstNonEmpty(truncate(req.Model, 128), device.Model)
 	device.OS = firstNonEmpty(truncate(req.OS, 32), device.OS)
 	device.OSVersion = firstNonEmpty(truncate(req.OSVersion, 64), device.OSVersion)
+	device.ROMVersion = firstNonEmpty(truncate(req.ROMVersion, 64), device.ROMVersion)
 	device.AppVersion = firstNonEmpty(truncate(req.AppVersion, 64), device.AppVersion)
 	device.LastSeenAt = &now
 	device.DeletedAt = gorm.DeletedAt{}

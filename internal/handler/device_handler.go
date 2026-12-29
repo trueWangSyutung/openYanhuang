@@ -22,6 +22,9 @@ type DeviceHandler interface {
 	UpdateStatus(c *gin.Context)
 	Delete(c *gin.Context)
 	Stats(c *gin.Context)
+	DimensionStats(c *gin.Context)
+	ResetIdentifier(c *gin.Context)
+	Anonymize(c *gin.Context)
 	ListEvents(c *gin.Context)
 	GetEvent(c *gin.Context)
 }
@@ -35,15 +38,17 @@ func NewDeviceHandler(svc *service.Service) DeviceHandler {
 }
 
 type deviceRegisterRequest struct {
-	AppKey      string `json:"app_key"`
-	PackageName string `json:"package_name"`
-	DeviceID    string `json:"device_id"`
-	Brand       string `json:"brand"`
-	Model       string `json:"model"`
-	OS          string `json:"os"`
-	OSVersion   string `json:"os_version"`
-	AppVersion  string `json:"app_version"`
-	Consent     bool   `json:"consent"`
+	AppKey       string `json:"app_key"`
+	PackageName  string `json:"package_name"`
+	DeviceID     string `json:"device_id"`
+	Manufacturer string `json:"manufacturer"`
+	Brand        string `json:"brand"`
+	Model        string `json:"model"`
+	OS           string `json:"os"`
+	OSVersion    string `json:"os_version"`
+	ROMVersion   string `json:"rom_version"`
+	AppVersion   string `json:"app_version"`
+	Consent      bool   `json:"consent"`
 }
 
 type deviceHeartbeatRequest struct {
@@ -60,11 +65,13 @@ type trackEventRequest struct {
 }
 
 type eventReportRequest struct {
-	AppKey      string              `json:"app_key"`
-	PackageName string              `json:"package_name"`
-	DeviceID    string              `json:"device_id"`
-	AppVersion  string              `json:"app_version"`
-	Events      []trackEventRequest `json:"events"`
+	AppKey       string              `json:"app_key"`
+	PackageName  string              `json:"package_name"`
+	DeviceID     string              `json:"device_id"`
+	AppVersion   string              `json:"app_version"`
+	Manufacturer string              `json:"manufacturer"`
+	ROMVersion   string              `json:"rom_version"`
+	Events       []trackEventRequest `json:"events"`
 }
 
 type updateDeviceStatusRequest struct {
@@ -82,17 +89,19 @@ func (h *deviceHandler) Register(c *gin.Context) {
 		return
 	}
 	device, err := h.svc.Device.Register(c.Request.Context(), service.DeviceRegistrationRequest{
-		ProjectID:   projectID,
-		Environment: environment,
-		AppKey:      req.AppKey,
-		PackageName: req.PackageName,
-		DeviceID:    req.DeviceID,
-		Brand:       req.Brand,
-		Model:       req.Model,
-		OS:          req.OS,
-		OSVersion:   req.OSVersion,
-		AppVersion:  req.AppVersion,
-		Consent:     req.Consent,
+		ProjectID:    projectID,
+		Environment:  environment,
+		AppKey:       req.AppKey,
+		PackageName:  req.PackageName,
+		DeviceID:     req.DeviceID,
+		Manufacturer: req.Manufacturer,
+		Brand:        req.Brand,
+		Model:        req.Model,
+		OS:           req.OS,
+		OSVersion:    req.OSVersion,
+		ROMVersion:   req.ROMVersion,
+		AppVersion:   req.AppVersion,
+		Consent:      req.Consent,
 	})
 	if err != nil {
 		writeDeviceError(c, err)
@@ -145,13 +154,15 @@ func (h *deviceHandler) ReportEvents(c *gin.Context) {
 		})
 	}
 	result, err := h.svc.Device.ReportEvents(c.Request.Context(), service.EventReportRequest{
-		ProjectID:   projectID,
-		Environment: environment,
-		AppKey:      req.AppKey,
-		PackageName: req.PackageName,
-		DeviceID:    req.DeviceID,
-		AppVersion:  req.AppVersion,
-		Events:      events,
+		ProjectID:    projectID,
+		Environment:  environment,
+		AppKey:       req.AppKey,
+		PackageName:  req.PackageName,
+		DeviceID:     req.DeviceID,
+		AppVersion:   req.AppVersion,
+		Manufacturer: req.Manufacturer,
+		ROMVersion:   req.ROMVersion,
+		Events:       events,
 	})
 	if err != nil {
 		writeDeviceError(c, err)
@@ -263,6 +274,62 @@ func (h *deviceHandler) Stats(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": stats})
+}
+
+func (h *deviceHandler) DimensionStats(c *gin.Context) {
+	projectID, err := parseUUIDQuery(c, "project_id")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "project_id is required"})
+		return
+	}
+	stats, err := h.svc.Device.DimensionStats(c.Request.Context(), service.DeviceDimensionFilters{
+		ProjectID:   projectID,
+		Environment: c.Query("environment"),
+		Dimension:   c.Query("dimension"),
+		TopN:        intQuery(c, "top_n", 20),
+	})
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": stats})
+}
+
+func (h *deviceHandler) ResetIdentifier(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+	var req struct {
+		DeviceID string `json:"device_id"`
+	}
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+	}
+	result, err := h.svc.Device.ResetDeviceIdentifier(c.Request.Context(), id, req.DeviceID)
+	if err != nil {
+		writeDeviceError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
+}
+
+func (h *deviceHandler) Anonymize(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+	result, err := h.svc.Device.AnonymizeDevice(c.Request.Context(), id)
+	if err != nil {
+		writeDeviceError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
 }
 
 func (h *deviceHandler) ListEvents(c *gin.Context) {

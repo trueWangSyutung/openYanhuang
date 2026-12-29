@@ -18,7 +18,7 @@ import {
   message,
 } from 'antd';
 import { DeleteOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
-import { approvalRuleApi, notificationApi, projectApi } from '../api/api';
+import { approvalRuleApi, approvalTemplateApi, notificationApi, projectApi } from '../api/api';
 import { getErrorMessage } from '../utils/labels';
 
 const { Title } = Typography;
@@ -28,6 +28,7 @@ function PlatformSettings() {
   const channelForm = Form.useForm()[0];
   const [projects, setProjects] = useState([]);
   const [rules, setRules] = useState([]);
+  const [templates, setTemplates] = useState([]);
   const [channels, setChannels] = useState([]);
   const [projectId, setProjectId] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -66,6 +67,15 @@ function PlatformSettings() {
     }
   }, [projectId]);
 
+  const fetchTemplates = useCallback(async () => {
+    try {
+      const res = await approvalTemplateApi.list({ page: 1, page_size: 100 });
+      setTemplates(res.data.items || []);
+    } catch (error) {
+      message.error(getErrorMessage(error, '获取审批模板失败'));
+    }
+  }, []);
+
   useEffect(() => {
     fetchProjects();
   }, [fetchProjects]);
@@ -73,7 +83,28 @@ function PlatformSettings() {
   useEffect(() => {
     fetchRules();
     fetchChannels();
-  }, [fetchChannels, fetchRules]);
+    fetchTemplates();
+  }, [fetchChannels, fetchRules, fetchTemplates]);
+
+  const installTemplate = (record) => {
+    if (!projectId) {
+      message.warning('请先选择项目');
+      return;
+    }
+    Modal.confirm({
+      title: `安装模板 ${record.name}`,
+      content: '将在当前项目创建一套可编辑审批规则。',
+      onOk: async () => {
+        try {
+          await approvalTemplateApi.install(projectId, record.id);
+          message.success('审批模板已安装');
+          fetchRules();
+        } catch (error) {
+          message.error(getErrorMessage(error, '安装审批模板失败'));
+        }
+      },
+    });
+  };
 
   const saveRule = async (values) => {
     const payload = {
@@ -201,6 +232,31 @@ function PlatformSettings() {
                 setChannelModal(true);
               }}>创建渠道</Button>
               <Table rowKey="id" columns={channelColumns} dataSource={channels} pagination={false} />
+            </Card>
+          ),
+        },
+        {
+          key: 'templates',
+          label: '审批模板市场',
+          children: (
+            <Card>
+              <Table
+                rowKey="id"
+                dataSource={templates}
+                pagination={false}
+                columns={[
+                  { title: '名称', dataIndex: 'name', key: 'name' },
+                  { title: '分类', dataIndex: 'category', key: 'category' },
+                  { title: '审批类型', dataIndex: 'approval_type', key: 'approval_type' },
+                  { title: '环境', dataIndex: 'environment', key: 'environment' },
+                  { title: '模式', dataIndex: 'mode', key: 'mode' },
+                  { title: '安装次数', dataIndex: 'install_count', key: 'install_count' },
+                  { title: '来源', key: 'official', render: (_, record) => record.official ? <Tag color="blue">官方</Tag> : <Tag>社区</Tag> },
+                  { title: '操作', key: 'actions', render: (_, record) => (
+                    <Button type="primary" onClick={() => installTemplate(record)}>安装到项目</Button>
+                  ) },
+                ]}
+              />
             </Card>
           ),
         },

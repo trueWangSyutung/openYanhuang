@@ -13,10 +13,12 @@ type Device struct {
 	Environment    string     `gorm:"size:32;not null;uniqueIndex:idx_device_project_env_id,priority:2,where:deleted_at IS NULL" json:"environment"`
 	DeviceID       string     `gorm:"size:128;not null;uniqueIndex:idx_device_project_env_id,priority:3,where:deleted_at IS NULL" json:"device_id"`
 	AppID          uuid.UUID  `gorm:"type:uuid;not null;index" json:"app_id"`
-	Brand          string     `gorm:"size:64" json:"brand"`
-	Model          string     `gorm:"size:128" json:"model"`
-	OS             string     `gorm:"size:32" json:"os"`
-	OSVersion      string     `gorm:"size:64" json:"os_version"`
+	Manufacturer   string     `gorm:"size:64;index" json:"manufacturer"`
+	Brand          string     `gorm:"size:64;index" json:"brand"`
+	Model          string     `gorm:"size:128;index" json:"model"`
+	OS             string     `gorm:"size:32;index" json:"os"`
+	OSVersion      string     `gorm:"size:64;index" json:"os_version"`
+	ROMVersion     string     `gorm:"size:64;index" json:"rom_version"`
 	AppVersion     string     `gorm:"size:64" json:"app_version"`
 	Status         string     `gorm:"size:16;default:'registered';index" json:"status"`
 	ConsentGranted bool       `gorm:"default:false" json:"consent_granted"`

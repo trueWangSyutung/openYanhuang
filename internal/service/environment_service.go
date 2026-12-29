@@ -21,13 +21,19 @@ type EnvironmentService interface {
 	Delete(id uuid.UUID) error
 	ListByProject(projectID uuid.UUID, page, pageSize int) ([]model.Environment, int64, error)
 	Sync(sourceProjectID uuid.UUID, sourceEnvironment, targetEnvironment string, configItemIDs []uuid.UUID, userID uuid.UUID) (*EnvironmentSyncResult, error)
+	PreviewSync(projectID uuid.UUID, sourceEnvironment, targetEnvironment string, configItemIDs []uuid.UUID) (*EnvironmentSyncPlan, error)
+	SyncWithOptions(projectID uuid.UUID, sourceEnvironment, targetEnvironment string, configItemIDs []uuid.UUID, userID uuid.UUID, force bool) (*EnvironmentSyncResult, error)
+	ListSyncRecords(projectID uuid.UUID, page, pageSize int) ([]model.EnvironmentSyncRecord, int64, error)
+	GetSyncRecord(syncRecordID uuid.UUID) (*model.EnvironmentSyncRecord, error)
+	RollbackSync(syncRecordID, userID uuid.UUID) (*EnvironmentSyncResult, error)
 }
 
 type EnvironmentSyncResult struct {
-	SourceEnvironment string `json:"source_environment"`
-	TargetEnvironment string `json:"target_environment"`
-	Created           int    `json:"created"`
-	Updated           int    `json:"updated"`
+	SourceEnvironment string    `json:"source_environment"`
+	TargetEnvironment string    `json:"target_environment"`
+	Created           int       `json:"created"`
+	Updated           int       `json:"updated"`
+	SyncID            uuid.UUID `json:"sync_id"`
 }
 
 type environmentService struct {
@@ -117,140 +123,7 @@ func (s *environmentService) ListByProject(projectID uuid.UUID, page, pageSize i
 }
 
 func (s *environmentService) Sync(sourceProjectID uuid.UUID, sourceEnvironment, targetEnvironment string, configItemIDs []uuid.UUID, userID uuid.UUID) (*EnvironmentSyncResult, error) {
-	if sourceEnvironment == "" || targetEnvironment == "" {
-		return nil, fmt.Errorf("%w: source_environment and target_environment are required", ErrInvalidParam)
-	}
-	if sourceEnvironment == targetEnvironment {
-		return nil, fmt.Errorf("%w: source and target environment cannot be identical", ErrInvalidParam)
-	}
-	if _, err := s.repo.Environment.GetByCode(sourceProjectID, sourceEnvironment); err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("%w: source environment does not exist", ErrNotFound)
-		}
-		return nil, err
-	}
-	if _, err := s.repo.Environment.GetByCode(sourceProjectID, targetEnvironment); err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("%w: target environment does not exist", ErrNotFound)
-		}
-		return nil, err
-	}
-	strategies, _, err := s.repo.ReleaseStrategy.ListByProject(sourceProjectID, 1, 500)
-	if err != nil {
-		return nil, err
-	}
-	var sourceItems []model.ConfigItem
-	for _, strategy := range strategies {
-		if strategy.Environment != sourceEnvironment {
-			continue
-		}
-		items, _, err := s.repo.ConfigItem.ListByGroup(strategy.ConfigGroupID, 1, 500)
-		if err != nil {
-			return nil, err
-		}
-		sourceItems = append(sourceItems, items...)
-	}
-	if len(configItemIDs) > 0 {
-		selected := make(map[uuid.UUID]bool, len(configItemIDs))
-		for _, id := range configItemIDs {
-			selected[id] = true
-		}
-		filtered := make([]model.ConfigItem, 0, len(sourceItems))
-		for _, item := range sourceItems {
-			if selected[item.ID] {
-				filtered = append(filtered, item)
-			}
-		}
-		sourceItems = filtered
-	}
-	if len(sourceItems) == 0 {
-		return nil, fmt.Errorf("%w: no config items found in source environment", ErrNotFound)
-	}
-
-	result := &EnvironmentSyncResult{SourceEnvironment: sourceEnvironment, TargetEnvironment: targetEnvironment}
-	err = s.repo.Transaction(func(tx *gorm.DB) error {
-		txRepo := repository.New(tx)
-		for _, item := range sourceItems {
-			existing, err := txRepo.ConfigItem.GetByKey(sourceProjectID, item.Key)
-			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-				return err
-			}
-			if existing == nil {
-				copy := item
-				copy.ID = uuid.Nil
-				copy.CreatedAt = time.Time{}
-				copy.UpdatedAt = time.Time{}
-				copy.DeletedAt = gorm.DeletedAt{}
-				copy.Status = "published"
-				if err := txRepo.ConfigItem.Create(&copy); err != nil {
-					return err
-				}
-				existing = &copy
-				result.Created++
-			} else {
-				existing.DefaultValue = item.DefaultValue
-				existing.ValueType = item.ValueType
-				existing.Status = "published"
-				existing.Constraints = item.Constraints
-				if err := txRepo.ConfigItem.Update(existing); err != nil {
-					return err
-				}
-				result.Updated++
-			}
-			versionNumber, err := txRepo.ConfigVersion.GetVersionNumber(existing.ID)
-			if err != nil {
-				return err
-			}
-			if err := txRepo.ConfigVersion.Create(&model.ConfigVersion{
-				ConfigItemID:  existing.ID,
-				VersionNumber: versionNumber + 1,
-				Value:         item.DefaultValue,
-				ChangeType:    "env_sync",
-				ChangeDiff:    model.JSON{"source_environment": sourceEnvironment},
-				PublishedBy:   userID,
-				PublishedAt:   time.Now(),
-			}); err != nil {
-				return err
-			}
-		}
-
-		for _, strategy := range strategies {
-			if strategy.Environment != sourceEnvironment {
-				continue
-			}
-			var targetStrategy model.ReleaseStrategy
-			err := tx.Where("project_id = ? AND config_group_id = ? AND environment = ? AND name = ?", sourceProjectID, strategy.ConfigGroupID, targetEnvironment, strategy.Name).First(&targetStrategy).Error
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				targetStrategy = strategy
-				targetStrategy.ID = uuid.Nil
-				targetStrategy.CreatedAt = time.Time{}
-				targetStrategy.UpdatedAt = time.Time{}
-				targetStrategy.DeletedAt = gorm.DeletedAt{}
-				targetStrategy.Environment = targetEnvironment
-				targetStrategy.Conditions = append([]model.StrategyCondition(nil), strategy.Conditions...)
-				targetStrategy.Overrides = append([]model.StrategyOverride(nil), strategy.Overrides...)
-				targetStrategy.Whitelists = append([]model.Whitelist(nil), strategy.Whitelists...)
-				if err := tx.Create(&targetStrategy).Error; err != nil {
-					return err
-				}
-			} else if err != nil {
-				return err
-			} else {
-				targetStrategy.RolloutPercentage = strategy.RolloutPercentage
-				targetStrategy.Priority = strategy.Priority
-				targetStrategy.Enabled = strategy.Enabled
-				if err := tx.Save(&targetStrategy).Error; err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	s.invalidateSourceAndTargetCaches(sourceProjectID)
-	return result, nil
+	return s.SyncWithOptions(sourceProjectID, sourceEnvironment, targetEnvironment, configItemIDs, userID, false)
 }
 
 func (s *environmentService) invalidateSourceAndTargetCaches(projectID uuid.UUID) {

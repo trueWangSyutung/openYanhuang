@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- 设备厂商、品牌、型号、操作系统、系统版本、ROM 版本和应用版本维度统计
+- 受控 SQL 分析：PostgreSQL AST 解析、单条 SELECT 限制、表白名单、危险函数拦截、只读超时与缓存
+- 漏斗、用户留存、事件属性分析和 CSV 导出接口
+- 跨环境同步差异预览、冲突识别、同步记录与事务回滚
+- AB 实验 Benjamini-Hochberg 多重比较校正、置信区间和贝叶斯胜出概率
+- 实验指标聚合改为按上报权重计算样本数、加权均值和极值
+- 审计日志保留策略、后台清理、条件检索与合规 CSV 导出
+- 设备标识重置与设备/历史事件匿名化 API
+- 审批模板市场、官方内置模板、项目安装和字段级变更审查接口
+- Flutter SDK：隐私门控、配置/实验、设备注册、心跳、KV 埋点、10 MiB 本地校验和 WebSocket 订阅
+- Kotlin Multiplatform SDK：Android/iOS 共享客户端、Ktor HTTP/WebSocket、协程接口与平台时间实现
+- React 管理端数据分析页面、跨环境同步差异页面、设备隐私操作、审批模板安装和字段差异弹窗
+
+### Changed
+- 管理控制台接入品牌 Logo 与 PNG favicon
+- Android/iOS SDK 同步上报 `manufacturer` 与 `rom_version`
+- 配置策略匹配支持厂商和 ROM 维度
+- 独立 GitBook 文档工作区保留在本地，不纳入仓库提交范围
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

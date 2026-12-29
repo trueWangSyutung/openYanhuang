@@ -18,6 +18,9 @@ type EnvironmentHandler interface {
 	Update(c *gin.Context)
 	Delete(c *gin.Context)
 	Sync(c *gin.Context)
+	PreviewSync(c *gin.Context)
+	ListSyncRecords(c *gin.Context)
+	RollbackSync(c *gin.Context)
 }
 
 type environmentHandler struct {
@@ -39,6 +42,13 @@ type environmentRequest struct {
 }
 
 type environmentSyncRequest struct {
+	SourceEnvironment string   `json:"source_environment" binding:"required"`
+	TargetEnvironment string   `json:"target_environment" binding:"required"`
+	ConfigItemIDs     []string `json:"config_item_ids"`
+	Force             bool     `json:"force"`
+}
+
+type environmentSyncPreviewRequest struct {
 	SourceEnvironment string   `json:"source_environment" binding:"required"`
 	TargetEnvironment string   `json:"target_environment" binding:"required"`
 	ConfigItemIDs     []string `json:"config_item_ids"`
@@ -135,22 +145,89 @@ func (h *environmentHandler) Sync(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	ids := make([]uuid.UUID, 0, len(req.ConfigItemIDs))
-	for _, raw := range req.ConfigItemIDs {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid config_item_ids"})
-			return
-		}
-		ids = append(ids, id)
+	ids, ok := parseUUIDList(c, req.ConfigItemIDs)
+	if !ok {
+		return
 	}
 	userID := currentUserID(c)
-	result, err := h.svc.Environment.Sync(projectID, req.SourceEnvironment, req.TargetEnvironment, ids, userID)
+	result, err := h.svc.Environment.SyncWithOptions(projectID, req.SourceEnvironment, req.TargetEnvironment, ids, userID, req.Force)
 	if err != nil {
 		writeServiceError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
+}
+
+func (h *environmentHandler) PreviewSync(c *gin.Context) {
+	projectID, ok := parseProjectPath(c)
+	if !ok || !h.h.requireProjectAccess(c, projectID, "environment", "read") {
+		return
+	}
+	var req environmentSyncPreviewRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	ids, ok := parseUUIDList(c, req.ConfigItemIDs)
+	if !ok {
+		return
+	}
+	plan, err := h.svc.Environment.PreviewSync(projectID, req.SourceEnvironment, req.TargetEnvironment, ids)
+	if err != nil {
+		writeServiceError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": plan})
+}
+
+func (h *environmentHandler) ListSyncRecords(c *gin.Context) {
+	projectID, ok := parseProjectPath(c)
+	if !ok || !h.h.requireProjectAccess(c, projectID, "environment", "read") {
+		return
+	}
+	page := intQuery(c, "page", 1)
+	pageSize := intQuery(c, "page_size", 20)
+	records, total, err := h.svc.Environment.ListSyncRecords(projectID, page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"items": records, "total": total, "page": page, "page_size": pageSize}})
+}
+
+func (h *environmentHandler) RollbackSync(c *gin.Context) {
+	syncID, err := uuid.Parse(c.Param("sync_id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid sync_id"})
+		return
+	}
+	record, err := h.svc.Environment.GetSyncRecord(syncID)
+	if err != nil {
+		writeServiceError(c, err)
+		return
+	}
+	if !h.h.requireProjectAccess(c, record.ProjectID, "environment", "sync") {
+		return
+	}
+	result, err := h.svc.Environment.RollbackSync(syncID, currentUserID(c))
+	if err != nil {
+		writeServiceError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
+}
+
+func parseUUIDList(c *gin.Context, values []string) ([]uuid.UUID, bool) {
+	ids := make([]uuid.UUID, 0, len(values))
+	for _, raw := range values {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid config_item_ids"})
+			return nil, false
+		}
+		ids = append(ids, id)
+	}
+	return ids, true
 }
 
 func (h *environmentHandler) loadEnvironment(c *gin.Context, resource, action string) (*model.Environment, bool) {
@@ -188,6 +265,8 @@ func writeServiceError(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	case errors.Is(err, service.ErrForbidden):
 		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+	case errors.Is(err, service.ErrConflict):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 	}

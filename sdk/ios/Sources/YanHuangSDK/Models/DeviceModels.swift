@@ -42,10 +42,12 @@ struct DeviceRegisterRequest: Encodable {
     let appKey: String
     let packageName: String
     let deviceID: String
+    let manufacturer: String?
     let brand: String?
     let model: String?
     let os: String?
     let osVersion: String?
+    let romVersion: String?
     let appVersion: String?
     let consent: Bool
 
@@ -53,10 +55,12 @@ struct DeviceRegisterRequest: Encodable {
         case appKey = "app_key"
         case packageName = "package_name"
         case deviceID = "device_id"
+        case manufacturer
         case brand
         case model
         case os
         case osVersion = "os_version"
+        case romVersion = "rom_version"
         case appVersion = "app_version"
         case consent
     }

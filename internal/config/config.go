@@ -18,6 +18,8 @@ type Config struct {
 	GeoIP         GeoIPConfig
 	Observability ObservabilityConfig
 	Notification  NotificationConfig
+	Analytics     AnalyticsConfig
+	Audit         AuditConfig
 }
 
 type ServerConfig struct {
@@ -66,9 +68,22 @@ type GeoIPConfig struct {
 }
 
 type ObservabilityConfig struct {
-	PrometheusEnabled bool   `mapstructure:"prometheus_enabled"`
-	OTelEndpoint      string `mapstructure:"otel_endpoint"`
-	OTelServiceName   string `mapstructure:"otel_service_name"`
+	PrometheusEnabled bool    `mapstructure:"prometheus_enabled"`
+	OTelEndpoint      string  `mapstructure:"otel_endpoint"`
+	OTelServiceName   string  `mapstructure:"otel_service_name"`
+	SampleRatio       float64 `mapstructure:"sample_ratio"`
+}
+
+type AnalyticsConfig struct {
+	DatabaseDSN    string `mapstructure:"database_dsn"`
+	MaxRows        int    `mapstructure:"max_rows"`
+	TimeoutSeconds int    `mapstructure:"timeout_seconds"`
+	CacheTTL       int    `mapstructure:"cache_ttl"`
+}
+
+type AuditConfig struct {
+	RetentionDays int `mapstructure:"retention_days"`
+	MaxExportRows int `mapstructure:"max_export_rows"`
 }
 
 type NotificationConfig struct {
@@ -112,7 +127,14 @@ func Load() (*Config, error) {
 		"observability.prometheus_enabled",
 		"observability.otel_endpoint",
 		"observability.otel_service_name",
+		"observability.sample_ratio",
 		"notification.timeout_check_seconds",
+		"analytics.database_dsn",
+		"analytics.max_rows",
+		"analytics.timeout_seconds",
+		"analytics.cache_ttl",
+		"audit.retention_days",
+		"audit.max_export_rows",
 	} {
 		_ = viper.BindEnv(key)
 	}
@@ -136,7 +158,14 @@ func Load() (*Config, error) {
 	viper.SetDefault("geoip.cache_ttl", 300)
 	viper.SetDefault("observability.prometheus_enabled", true)
 	viper.SetDefault("observability.otel_service_name", "yanhuang-api")
+	viper.SetDefault("observability.sample_ratio", 0.1)
 	viper.SetDefault("notification.timeout_check_seconds", 60)
+	viper.SetDefault("analytics.max_rows", 1000)
+	viper.SetDefault("analytics.timeout_seconds", 5)
+	viper.SetDefault("analytics.cache_ttl", 30)
+
+	viper.SetDefault("audit.retention_days", 180)
+	viper.SetDefault("audit.max_export_rows", 10000)
 
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
@@ -180,6 +209,24 @@ func Load() (*Config, error) {
 	}
 	if cfg.Notification.TimeoutCheckSeconds <= 0 {
 		cfg.Notification.TimeoutCheckSeconds = 60
+	}
+	if cfg.Observability.SampleRatio <= 0 || cfg.Observability.SampleRatio > 1 {
+		cfg.Observability.SampleRatio = 0.1
+	}
+	if cfg.Analytics.MaxRows <= 0 || cfg.Analytics.MaxRows > 5000 {
+		cfg.Analytics.MaxRows = 1000
+	}
+	if cfg.Analytics.TimeoutSeconds <= 0 || cfg.Analytics.TimeoutSeconds > 30 {
+		cfg.Analytics.TimeoutSeconds = 5
+	}
+	if cfg.Analytics.CacheTTL <= 0 {
+		cfg.Analytics.CacheTTL = 30
+	}
+	if cfg.Audit.RetentionDays <= 0 || cfg.Audit.RetentionDays > 3650 {
+		cfg.Audit.RetentionDays = 180
+	}
+	if cfg.Audit.MaxExportRows <= 0 || cfg.Audit.MaxExportRows > 100000 {
+		cfg.Audit.MaxExportRows = 10000
 	}
 
 	// 字符串形式的环境变量覆盖列表配置（逗号分隔）

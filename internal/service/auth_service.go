@@ -100,6 +100,9 @@ func (s *authService) InitDefaultAdmin() error {
 	if err := seedRBAC(s.repo); err != nil {
 		return err
 	}
+	if err := seedApprovalTemplates(s.repo); err != nil {
+		return err
+	}
 
 	superAdminRole, err := s.repo.Role.GetByCode("super_admin")
 	if err != nil {

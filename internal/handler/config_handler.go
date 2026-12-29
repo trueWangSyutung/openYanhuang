@@ -43,14 +43,16 @@ func (h *configHandler) GetConfig(c *gin.Context) {
 
 	// 构建设备信息
 	deviceInfo := &service.DeviceInfo{
-		DeviceID:    c.Query("device_id"),
-		Brand:       c.Query("device_brand"),
-		Model:       c.Query("device_model"),
-		OS:          c.Query("device_os"),
-		OSVersion:   c.Query("device_os_version"),
-		AppVersion:  c.Query("app_version"),
-		IP:          c.ClientIP(),
-		PackageName: packageName,
+		DeviceID:     c.Query("device_id"),
+		Manufacturer: c.Query("device_manufacturer"),
+		Brand:        c.Query("device_brand"),
+		Model:        c.Query("device_model"),
+		OS:           c.Query("device_os"),
+		OSVersion:    c.Query("device_os_version"),
+		ROMVersion:   c.Query("device_rom_version"),
+		AppVersion:   c.Query("app_version"),
+		IP:           c.ClientIP(),
+		PackageName:  packageName,
 	}
 
 	config, err := h.svc.Config.GetConfig(projectID, environment, deviceInfo, appKey)
@@ -94,14 +96,16 @@ func (h *configHandler) GetGroupConfig(c *gin.Context) {
 
 	// 构建设备信息
 	deviceInfo := &service.DeviceInfo{
-		DeviceID:    c.Query("device_id"),
-		Brand:       c.Query("device_brand"),
-		Model:       c.Query("device_model"),
-		OS:          c.Query("device_os"),
-		OSVersion:   c.Query("device_os_version"),
-		AppVersion:  c.Query("app_version"),
-		IP:          c.ClientIP(),
-		PackageName: packageName,
+		DeviceID:     c.Query("device_id"),
+		Manufacturer: c.Query("device_manufacturer"),
+		Brand:        c.Query("device_brand"),
+		Model:        c.Query("device_model"),
+		OS:           c.Query("device_os"),
+		OSVersion:    c.Query("device_os_version"),
+		ROMVersion:   c.Query("device_rom_version"),
+		AppVersion:   c.Query("app_version"),
+		IP:           c.ClientIP(),
+		PackageName:  packageName,
 	}
 
 	config, err := h.svc.Config.GetGroupConfig(projectID, groupCode, environment, deviceInfo, appKey)

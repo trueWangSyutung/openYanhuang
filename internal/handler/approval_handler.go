@@ -15,6 +15,7 @@ import (
 type ApprovalHandler interface {
 	CreateTicket(c *gin.Context)
 	GetTicketByID(c *gin.Context)
+	FieldDiff(c *gin.Context)
 	ListTicketsByProject(c *gin.Context)
 	ListMyTickets(c *gin.Context)
 	ListPendingTickets(c *gin.Context)
@@ -121,6 +122,24 @@ func (h *approvalHandler) GetTicketByID(c *gin.Context) {
 		"code": 0,
 		"data": ticket,
 	})
+}
+
+func (h *approvalHandler) FieldDiff(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+	if _, err := h.svc.Approval.GetTicketByID(id); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "approval ticket not found"})
+		return
+	}
+	diffs, err := h.svc.Approval.FieldDiff(id)
+	if err != nil {
+		writeServiceError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"items": diffs, "count": len(diffs)}})
 }
 
 func (h *approvalHandler) ListTicketsByProject(c *gin.Context) {

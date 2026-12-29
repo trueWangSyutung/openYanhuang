@@ -94,6 +94,8 @@ func (s *configService) matchCondition(condition model.StrategyCondition, device
 
 func deviceProfileValue(dimension string, deviceInfo *DeviceInfo) string {
 	switch dimension {
+	case "manufacturer":
+		return deviceInfo.Manufacturer
 	case "brand":
 		return deviceInfo.Brand
 	case "model":
@@ -102,6 +104,8 @@ func deviceProfileValue(dimension string, deviceInfo *DeviceInfo) string {
 		return deviceInfo.OS
 	case "os_version":
 		return deviceInfo.OSVersion
+	case "rom_version":
+		return deviceInfo.ROMVersion
 	case "app_version":
 		return deviceInfo.AppVersion
 	case "ip":

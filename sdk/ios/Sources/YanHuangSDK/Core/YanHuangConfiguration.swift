@@ -2,25 +2,31 @@ import Foundation
 
 public struct DeviceProfile: Equatable {
     public let deviceID: String
+    public let manufacturer: String?
     public let brand: String?
     public let model: String?
     public let os: String?
     public let osVersion: String?
+    public let romVersion: String?
     public let appVersion: String?
 
     public init(
         deviceID: String,
+        manufacturer: String? = nil,
         brand: String? = nil,
         model: String? = nil,
         os: String? = nil,
         osVersion: String? = nil,
+        romVersion: String? = nil,
         appVersion: String? = nil
     ) {
         self.deviceID = deviceID
+        self.manufacturer = manufacturer
         self.brand = brand
         self.model = model
         self.os = os
         self.osVersion = osVersion
+        self.romVersion = romVersion
         self.appVersion = appVersion
     }
 }
@@ -42,20 +48,24 @@ public extension DeviceProfile {
         }
         return DeviceProfile(
             deviceID: device.identifierForVendor?.uuidString ?? UUID().uuidString,
+            manufacturer: "Apple",
             brand: "Apple",
             model: device.model,
             os: detectedOS,
             osVersion: device.systemVersion,
+            romVersion: nil,
             appVersion: bundleVersion
         )
         #else
         let version = ProcessInfo.processInfo.operatingSystemVersion
         return DeviceProfile(
             deviceID: Host.current().localizedName ?? UUID().uuidString,
+            manufacturer: "Apple",
             brand: "Apple",
             model: "Mac",
             os: "macOS",
             osVersion: "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)",
+            romVersion: nil,
             appVersion: bundleVersion
         )
         #endif
@@ -154,10 +164,12 @@ public struct YanHuangConfiguration {
             URLQueryItem(name: "package_name", value: packageName),
             URLQueryItem(name: "device_id", value: deviceProfile.deviceID),
         ]
+        appendQueryItem(&queryItems, name: "device_manufacturer", value: deviceProfile.manufacturer)
         appendQueryItem(&queryItems, name: "device_brand", value: deviceProfile.brand)
         appendQueryItem(&queryItems, name: "device_model", value: deviceProfile.model)
         appendQueryItem(&queryItems, name: "device_os", value: deviceProfile.os)
         appendQueryItem(&queryItems, name: "device_os_version", value: deviceProfile.osVersion)
+        appendQueryItem(&queryItems, name: "device_rom_version", value: deviceProfile.romVersion)
         appendQueryItem(&queryItems, name: "app_version", value: deviceProfile.appVersion)
         components.queryItems = queryItems
 

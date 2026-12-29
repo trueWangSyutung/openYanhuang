@@ -34,6 +34,24 @@ func (s *deviceService) ReportEvents(ctx context.Context, req EventReportRequest
 	if err != nil {
 		return nil, err
 	}
+	changed := false
+	if req.AppVersion != "" && device.AppVersion != req.AppVersion {
+		device.AppVersion = truncate(req.AppVersion, 64)
+		changed = true
+	}
+	if req.Manufacturer != "" && device.Manufacturer != req.Manufacturer {
+		device.Manufacturer = truncate(req.Manufacturer, 64)
+		changed = true
+	}
+	if req.ROMVersion != "" && device.ROMVersion != req.ROMVersion {
+		device.ROMVersion = truncate(req.ROMVersion, 64)
+		changed = true
+	}
+	if changed {
+		if err := s.repo.Device.Update(device); err != nil {
+			slog.Warn("device_profile_update_failed", "device_id", device.ID, "error", err)
+		}
+	}
 	inserted, err := s.repo.Device.CreateEvents(events)
 	if err != nil {
 		return nil, err

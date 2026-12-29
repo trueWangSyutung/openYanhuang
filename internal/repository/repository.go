@@ -58,3 +58,8 @@ func New(db *gorm.DB) *Repository {
 func (r *Repository) Transaction(fn func(tx *gorm.DB) error) error {
 	return r.db.Transaction(fn)
 }
+
+// DB returns the repository database handle.
+func (r *Repository) DB() *gorm.DB {
+	return r.db
+}

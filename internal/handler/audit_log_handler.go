@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -16,6 +17,9 @@ import (
 type AuditLogHandler interface {
 	List(c *gin.Context)
 	GetByID(c *gin.Context)
+	Search(c *gin.Context)
+	Export(c *gin.Context)
+	RetentionPolicy(c *gin.Context)
 }
 
 type auditLogHandler struct {
@@ -77,6 +81,81 @@ func (h *auditLogHandler) List(c *gin.Context) {
 			"page_size": pageSize,
 		},
 	})
+}
+
+func (h *auditLogHandler) Search(c *gin.Context) {
+	filter, ok := auditFilter(c)
+	if !ok {
+		return
+	}
+	logs, err := h.svc.AuditLog.Search(c.Request.Context(), filter)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"items": logs, "count": len(logs)}})
+}
+
+func (h *auditLogHandler) Export(c *gin.Context) {
+	filter, ok := auditFilter(c)
+	if !ok {
+		return
+	}
+	result, err := h.svc.AuditLog.Export(c.Request.Context(), filter)
+	if err != nil {
+		writeServiceError(c, err)
+		return
+	}
+	c.Header("Content-Disposition", `attachment; filename="`+result.Filename+`"`)
+	c.Data(http.StatusOK, result.MIME, result.Content)
+}
+
+func (h *auditLogHandler) RetentionPolicy(c *gin.Context) {
+	retentionDays, maxRows := h.svc.AuditLog.Configuration()
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
+		"retention_days":  retentionDays,
+		"max_export_rows": maxRows,
+	}})
+}
+
+func auditFilter(c *gin.Context) (service.AuditLogFilter, bool) {
+	var filter service.AuditLogFilter
+	if raw := c.Query("start_time"); raw != "" {
+		value, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid start_time"})
+			return filter, false
+		}
+		filter.StartTime = value
+	}
+	if raw := c.Query("end_time"); raw != "" {
+		value, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid end_time"})
+			return filter, false
+		}
+		filter.EndTime = value
+	}
+	if raw := c.Query("actor_id"); raw != "" {
+		value, err := uuid.Parse(raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid actor_id"})
+			return filter, false
+		}
+		filter.ActorID = &value
+	}
+	if raw := c.Query("resource_id"); raw != "" {
+		value, err := uuid.Parse(raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid resource_id"})
+			return filter, false
+		}
+		filter.ResourceID = &value
+	}
+	filter.Action = c.Query("action")
+	filter.ResourceType = c.Query("resource_type")
+	filter.Limit = intQuery(c, "limit", 10000)
+	return filter, true
 }
 
 func (h *auditLogHandler) GetByID(c *gin.Context) {

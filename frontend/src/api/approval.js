@@ -6,6 +6,7 @@ export const approvalApi = {
   listMy: (params) => api.get('/approvals/my', { params }),
   listPending: (params) => api.get('/approvals/pending', { params }),
   getById: (id) => api.get(`/approvals/${id}`),
+  fieldDiff: (id) => api.get(`/approvals/${id}/field-diff`),
   approve: (id, data) => api.post(`/approvals/${id}/approve`, data),
   reject: (id, data) => api.post(`/approvals/${id}/reject`, data),
   comment: (id, data) => api.post(`/approvals/${id}/comment`, data),
@@ -18,6 +19,15 @@ export const approvalRuleApi = {
   getById: (id) => api.get(`/approval-rules/${id}`),
   update: (id, data) => api.put(`/approval-rules/${id}`, data),
   delete: (id) => api.delete(`/approval-rules/${id}`),
+};
+
+export const approvalTemplateApi = {
+  list: (params) => api.get('/approval-templates', { params }),
+  getById: (id) => api.get(`/approval-templates/${id}`),
+  create: (data) => api.post('/approval-templates', data),
+  update: (id, data) => api.put(`/approval-templates/${id}`, data),
+  delete: (id) => api.delete(`/approval-templates/${id}`),
+  install: (projectId, templateId) => api.post(`/projects/${projectId}/approval-templates/${templateId}/install`),
 };
 
 export const notificationApi = {

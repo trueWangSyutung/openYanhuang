@@ -28,6 +28,7 @@ type ApprovalService interface {
 	Comment(ticketID uuid.UUID, userID uuid.UUID, comment string) error
 	Cancel(ticketID uuid.UUID, submitterID uuid.UUID) error
 	ProcessTimeouts(ctx context.Context) error
+	FieldDiff(ticketID uuid.UUID) ([]ApprovalFieldDiff, error)
 	StartTimeoutChecker(ctx context.Context) error
 }
 

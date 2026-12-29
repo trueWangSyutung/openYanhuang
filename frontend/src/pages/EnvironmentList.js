@@ -14,9 +14,17 @@ import {
   Table,
   Tag,
   Typography,
+  Alert,
+  Descriptions,
   message,
 } from 'antd';
-import { PlusOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons';
+import {
+  EyeOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  RollbackOutlined,
+  SyncOutlined,
+} from '@ant-design/icons';
 import { environmentApi, projectApi } from '../api/api';
 import { ENV_LABELS, getErrorMessage } from '../utils/labels';
 
@@ -30,6 +38,9 @@ function EnvironmentList() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [syncPlan, setSyncPlan] = useState(null);
+  const [syncRecords, setSyncRecords] = useState([]);
+  const [syncLoading, setSyncLoading] = useState(false);
   const [editing, setEditing] = useState(null);
   const projectId = Form.useWatch('project_id', form);
 
@@ -63,6 +74,20 @@ function EnvironmentList() {
     }
   }, [form]);
 
+  const fetchSyncRecords = useCallback(async () => {
+    const selected = form.getFieldValue('project_id');
+    if (!selected) {
+      setSyncRecords([]);
+      return;
+    }
+    try {
+      const res = await environmentApi.syncRecords(selected, { page: 1, page_size: 20 });
+      setSyncRecords(res.data.items || []);
+    } catch (error) {
+      message.error(getErrorMessage(error, '获取同步记录失败'));
+    }
+  }, [form]);
+
   useEffect(() => {
     fetchProjects();
   }, [fetchProjects]);
@@ -70,8 +95,9 @@ function EnvironmentList() {
   useEffect(() => {
     if (projectId) {
       fetchEnvironments();
+      fetchSyncRecords();
     }
-  }, [fetchEnvironments, projectId]);
+  }, [fetchEnvironments, fetchSyncRecords, projectId]);
 
   const handleSubmit = async (values) => {
     try {
@@ -89,14 +115,52 @@ function EnvironmentList() {
     }
   };
 
-  const handleSync = async (values) => {
+  const handleSync = async (values, force = false) => {
+    setSyncLoading(true);
     try {
-      const res = await environmentApi.sync(values.project_id, values);
+      const res = await environmentApi.sync(values.project_id, { ...values, force });
       message.success(`同步完成：新增 ${res.data.created}，更新 ${res.data.updated}`);
       setSyncOpen(false);
+      setSyncPlan(null);
+      await fetchSyncRecords();
     } catch (error) {
       message.error(getErrorMessage(error, '环境同步失败'));
+    } finally {
+      setSyncLoading(false);
     }
+  };
+
+  const handlePreview = async () => {
+    const values = syncForm.getFieldsValue();
+    if (!values.project_id || !values.source_environment || !values.target_environment) {
+      message.warning('请先选择源环境和目标环境');
+      return;
+    }
+    setSyncLoading(true);
+    try {
+      const res = await environmentApi.syncPreview(values.project_id, values);
+      setSyncPlan(res.data);
+    } catch (error) {
+      message.error(getErrorMessage(error, '同步预览失败'));
+    } finally {
+      setSyncLoading(false);
+    }
+  };
+
+  const rollbackSync = async (record) => {
+    Modal.confirm({
+      title: '回滚同步',
+      content: `确认将 ${record.target_environment} 回滚到同步前状态吗？`,
+      onOk: async () => {
+        try {
+          await environmentApi.rollbackSync(record.id);
+          message.success('环境同步已回滚');
+          await Promise.all([fetchEnvironments(), fetchSyncRecords()]);
+        } catch (error) {
+          message.error(getErrorMessage(error, '回滚失败'));
+        }
+      },
+    });
   };
 
   const handleDelete = (record) => {
@@ -168,6 +232,35 @@ function EnvironmentList() {
       </Card>
       <Table rowKey="id" loading={loading} columns={columns} dataSource={environments} pagination={false} />
 
+      <Card title="同步记录" style={{ marginTop: 16 }}>
+        <Table
+          rowKey="id"
+          size="small"
+          dataSource={syncRecords}
+          pagination={{ pageSize: 10 }}
+          columns={[
+            { title: '时间', dataIndex: 'created_at', key: 'created_at', render: (v) => new Date(v).toLocaleString() },
+            { title: '源环境', dataIndex: 'source_environment', key: 'source' },
+            { title: '目标环境', dataIndex: 'target_environment', key: 'target' },
+            { title: '新增', dataIndex: 'created_count', key: 'created' },
+            { title: '更新', dataIndex: 'updated_count', key: 'updated' },
+            {
+              title: '状态',
+              dataIndex: 'status',
+              key: 'status',
+              render: (value) => <Tag color={value === 'applied' ? 'green' : 'default'}>{value}</Tag>,
+            },
+            {
+              title: '操作',
+              key: 'actions',
+              render: (_, record) => record.status === 'applied' ? (
+                <Button danger size="small" icon={<RollbackOutlined />} onClick={() => rollbackSync(record)}>回滚</Button>
+              ) : null,
+            },
+          ]}
+        />
+      </Card>
+
       <Modal title={editing ? '编辑环境' : '创建环境'} open={modalOpen} onCancel={() => setModalOpen(false)} onOk={() => form.submit()}>
         <Form form={form} layout="vertical" onFinish={handleSubmit}>
           <Form.Item name="project_id" hidden><Input /></Form.Item>
@@ -181,16 +274,98 @@ function EnvironmentList() {
         </Form>
       </Modal>
 
-      <Modal title="跨环境同步" open={syncOpen} onCancel={() => setSyncOpen(false)} onOk={() => syncForm.submit()}>
-        <Form form={syncForm} layout="vertical" onFinish={handleSync}>
+      <Modal
+        title="跨环境同步"
+        open={syncOpen}
+        width={900}
+        onCancel={() => {
+          setSyncOpen(false);
+          setSyncPlan(null);
+        }}
+        footer={[
+          <Button key="preview" icon={<EyeOutlined />} loading={syncLoading} onClick={handlePreview}>预览差异</Button>,
+          <Button key="cancel" onClick={() => setSyncOpen(false)}>取消</Button>,
+          <Button
+            key="apply"
+            type="primary"
+            loading={syncLoading}
+            disabled={!syncPlan}
+            onClick={() => handleSync(syncForm.getFieldsValue(), syncPlan.summary.conflict > 0)}
+          >
+            {syncPlan?.summary?.conflict > 0 ? '强制应用冲突' : '应用同步'}
+          </Button>,
+        ]}
+      >
+        <Form form={syncForm} layout="vertical">
           <Form.Item name="project_id" hidden><Input /></Form.Item>
-          <Form.Item name="source_environment" label="源环境" rules={[{ required: true }]}>
-            <Select options={environments.map((item) => ({ value: item.code, label: item.name }))} />
-          </Form.Item>
-          <Form.Item name="target_environment" label="目标环境" rules={[{ required: true }]}>
-            <Select options={environments.map((item) => ({ value: item.code, label: item.name }))} />
-          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="source_environment" label="源环境" rules={[{ required: true }]}>
+                <Select options={environments.map((item) => ({ value: item.code, label: item.name }))} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="target_environment" label="目标环境" rules={[{ required: true }]}>
+                <Select options={environments.map((item) => ({ value: item.code, label: item.name }))} />
+              </Form.Item>
+            </Col>
+          </Row>
         </Form>
+        {syncPlan && (
+          <>
+            <Descriptions size="small" column={5} style={{ marginBottom: 16 }}>
+              <Descriptions.Item label="资源">{syncPlan.summary.total}</Descriptions.Item>
+              <Descriptions.Item label="新增">{syncPlan.summary.created}</Descriptions.Item>
+              <Descriptions.Item label="更新">{syncPlan.summary.updated}</Descriptions.Item>
+              <Descriptions.Item label="无变化">{syncPlan.summary.unchanged}</Descriptions.Item>
+              <Descriptions.Item label="冲突">
+                <Tag color={syncPlan.summary.conflict > 0 ? 'red' : 'green'}>{syncPlan.summary.conflict}</Tag>
+              </Descriptions.Item>
+            </Descriptions>
+            {syncPlan.summary.conflict > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                message="目标环境存在冲突变更，强制应用会覆盖目标差异"
+                style={{ marginBottom: 16 }}
+              />
+            )}
+            <Table
+              rowKey={(row) => `${row.resource}-${row.key}`}
+              size="small"
+              pagination={false}
+              dataSource={syncPlan.conflicts.length ? syncPlan.conflicts : [...syncPlan.configs, ...syncPlan.strategies]}
+              expandable={{
+                expandedRowRender: (row) => (
+                  <Table
+                    rowKey="field"
+                    size="small"
+                    pagination={false}
+                    dataSource={row.changes || []}
+                    columns={[
+                      { title: '字段', dataIndex: 'field', key: 'field' },
+                      { title: '源值', dataIndex: 'source', key: 'source', render: (v) => String(v) },
+                      { title: '目标值', dataIndex: 'target', key: 'target', render: (v) => String(v) },
+                      { title: '类型', dataIndex: 'kind', key: 'kind' },
+                    ]}
+                  />
+                ),
+                rowExpandable: (row) => Array.isArray(row.changes) && row.changes.length > 0,
+              }}
+              columns={[
+                { title: '资源', dataIndex: 'resource', key: 'resource' },
+                { title: '标识', dataIndex: 'key', key: 'key' },
+                { title: '名称', dataIndex: 'name', key: 'name' },
+                {
+                  title: '动作',
+                  dataIndex: 'action',
+                  key: 'action',
+                  render: (value) => <Tag color={value === 'conflict' ? 'red' : value === 'create' ? 'blue' : 'gold'}>{value}</Tag>,
+                },
+              ]}
+            />
+          </>
+        )}
       </Modal>
     </div>
   );

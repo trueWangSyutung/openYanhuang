@@ -123,10 +123,12 @@ public final class YanHuangClient {
                 appKey: configuration.appKey,
                 packageName: configuration.packageName,
                 deviceID: profile.deviceID,
+                manufacturer: profile.manufacturer,
                 brand: profile.brand,
                 model: profile.model,
                 os: profile.os,
                 osVersion: profile.osVersion,
+                romVersion: profile.romVersion,
                 appVersion: profile.appVersion,
                 consent: consent
             )
@@ -354,6 +356,8 @@ public final class YanHuangClient {
             packageName: configuration.packageName,
             deviceID: deviceProfile.deviceID,
             appVersion: deviceProfile.appVersion,
+            manufacturer: deviceProfile.manufacturer,
+            romVersion: deviceProfile.romVersion,
             events: payloads
         )
     }

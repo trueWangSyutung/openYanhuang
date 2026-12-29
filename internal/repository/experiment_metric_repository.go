@@ -31,6 +31,8 @@ type ExperimentMetricAggregate struct {
 	Sum        float64   `gorm:"column:value_sum"`
 	Squares    float64   `gorm:"column:value_squares"`
 	Mean       float64   `gorm:"column:value_mean"`
+	Min        float64   `gorm:"column:value_min"`
+	Max        float64   `gorm:"column:value_max"`
 }
 
 // ExperimentMetricRepository 实验指标仓储接口
@@ -133,8 +135,12 @@ func (r *experimentMetricRepository) insertForDate(reports []model.ExperimentMet
 
 func (r *experimentMetricRepository) Aggregate(query ExperimentMetricQuery) ([]ExperimentMetricAggregate, error) {
 	tx := r.db.Model(&model.ExperimentMetricReport{}).
-		Select(`variant_id, metric_name, COUNT(*) AS sample_count, SUM(value * count) AS value_sum,
-			SUM((value * value) * count) AS value_squares, AVG(value) AS value_mean`).
+		Select(`variant_id, metric_name, SUM(count)::bigint AS sample_count,
+			SUM(value * count) AS value_sum,
+			SUM((value * value) * count) AS value_squares,
+			SUM(value * count) / NULLIF(SUM(count), 0) AS value_mean,
+			MIN(value) AS value_min,
+			MAX(value) AS value_max`).
 		Where("project_id = ? AND experiment_id = ? AND reported_at >= ? AND reported_at < ?",
 			query.ProjectID, query.ExperimentID, query.StartTime, query.EndTime)
 	if query.VariantID != nil {

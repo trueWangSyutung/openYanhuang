@@ -27,6 +27,7 @@ import {
   DesktopOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
   SearchOutlined,
   StopOutlined,
 } from '@ant-design/icons';
@@ -39,6 +40,16 @@ const ENVIRONMENTS = [
   { value: 'dev', label: '开发环境' },
   { value: 'staging', label: '预发布环境' },
   { value: 'production', label: '生产环境' },
+];
+
+const DEVICE_DIMENSIONS = [
+  { value: 'manufacturer', label: '制造商' },
+  { value: 'brand', label: '品牌' },
+  { value: 'model', label: '设备型号' },
+  { value: 'os', label: '操作系统' },
+  { value: 'os_version', label: '系统版本' },
+  { value: 'rom_version', label: 'ROM 版本' },
+  { value: 'app_version', label: '应用版本' },
 ];
 
 function formatTime(value) {
@@ -60,6 +71,9 @@ function DeviceList() {
   const [hasMoreEvents, setHasMoreEvents] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [hardDeleteConfirming, setHardDeleteConfirming] = useState(false);
+  const [dimension, setDimension] = useState('manufacturer');
+  const [dimensionStats, setDimensionStats] = useState([]);
+  const [dimensionLoading, setDimensionLoading] = useState(false);
 
   const projectId = Form.useWatch('project_id', form);
   const environment = Form.useWatch('environment', form);
@@ -150,10 +164,33 @@ function DeviceList() {
     [buildFilters]
   );
 
+  const fetchDimensions = useCallback(async () => {
+    const filters = buildFilters();
+    if (!filters.project_id) {
+      setDimensionStats([]);
+      return;
+    }
+    setDimensionLoading(true);
+    try {
+      const res = await deviceApi.dimensionStats({
+        project_id: filters.project_id,
+        environment: filters.environment,
+        dimension,
+        top_n: 20,
+      });
+      setDimensionStats(res.data || []);
+    } catch (error) {
+      message.error(getErrorMessage(error, '获取设备维度统计失败'));
+    } finally {
+      setDimensionLoading(false);
+    }
+  }, [buildFilters, dimension]);
+
   const refresh = useCallback(() => {
     fetchStats();
+    fetchDimensions();
     fetchDevices(pagination.page, pagination.pageSize);
-  }, [fetchDevices, fetchStats, pagination.page, pagination.pageSize]);
+  }, [fetchDevices, fetchDimensions, fetchStats, pagination.page, pagination.pageSize]);
 
   useEffect(() => {
     fetchProjects();
@@ -163,10 +200,11 @@ function DeviceList() {
     if (projectId) {
       setSearchParams({ project_id: projectId });
       fetchStats();
+      fetchDimensions();
       fetchDevices(1, pagination.pageSize);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, environment]);
+  }, [projectId, environment, dimension]);
 
   const handleSearch = () => {
     fetchDevices(1, pagination.pageSize);
@@ -208,6 +246,39 @@ function DeviceList() {
   const deleteDevice = (record) => {
     setDeleteTarget(record);
     setHardDeleteConfirming(false);
+  };
+
+  const resetDeviceIdentifier = (record) => {
+    Modal.confirm({
+      title: '重置设备标识',
+      content: `为设备 ${record.device_id} 生成新的服务端标识？历史埋点仍保留原标识。`,
+      onOk: async () => {
+        try {
+          const res = await deviceApi.resetIdentifier(record.id, '');
+          message.success(`设备标识已重置为 ${res.data.device_id}`);
+          refresh();
+        } catch (error) {
+          message.error(getErrorMessage(error, '重置设备标识失败'));
+        }
+      },
+    });
+  };
+
+  const anonymizeDevice = (record) => {
+    Modal.confirm({
+      title: '匿名化设备数据',
+      content: `将清除设备画像并把历史埋点迁移到匿名标识，操作后不可恢复。确认继续吗？`,
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          const res = await deviceApi.anonymize(record.id);
+          message.success(`设备已匿名化为 ${res.data.device_id}`);
+          refresh();
+        } catch (error) {
+          message.error(getErrorMessage(error, '设备匿名化失败'));
+        }
+      },
+    });
   };
 
   const fetchEvents = useCallback(
@@ -267,6 +338,11 @@ function DeviceList() {
       dataIndex: 'environment',
       key: 'environment',
     },
+    { title: '制造商', dataIndex: 'manufacturer', key: 'manufacturer', render: (value) => value || '-' },
+    { title: '型号', dataIndex: 'model', key: 'model', render: (value) => value || '-' },
+    { title: '系统', dataIndex: 'os', key: 'os', render: (value) => value || '-' },
+    { title: '系统版本', dataIndex: 'os_version', key: 'os_version', render: (value) => value || '-' },
+    { title: 'ROM', dataIndex: 'rom_version', key: 'rom_version', render: (value) => value || '-' },
     {
       title: '注册状态',
       dataIndex: 'status',
@@ -317,6 +393,12 @@ function DeviceList() {
               禁用
             </Button>
           )}
+          <Button type="link" icon={<ReloadOutlined />} onClick={() => resetDeviceIdentifier(record)}>
+            重置标识
+          </Button>
+          <Button type="link" danger icon={<SafetyCertificateOutlined />} onClick={() => anonymizeDevice(record)}>
+            匿名化
+          </Button>
           <Button type="link" danger icon={<DeleteOutlined />} onClick={() => deleteDevice(record)}>
             删除
           </Button>
@@ -474,6 +556,35 @@ function DeviceList() {
               </Card>
             </Col>
           </Row>
+
+          <Card
+            title="设备维度统计"
+            style={{ marginBottom: 16 }}
+            extra={
+              <Select
+                value={dimension}
+                onChange={setDimension}
+                style={{ width: 150 }}
+                options={DEVICE_DIMENSIONS}
+              />
+            }
+            loading={dimensionLoading}
+          >
+            <Table
+              size="small"
+              rowKey="value"
+              dataSource={dimensionStats}
+              pagination={false}
+              columns={[
+                { title: DEVICE_DIMENSIONS.find((x) => x.value === dimension)?.label || '维度', dataIndex: 'value' },
+                { title: '设备数', dataIndex: 'devices' },
+                { title: '在线', dataIndex: 'online' },
+                { title: '7 日活跃', dataIndex: 'active_7d' },
+                { title: '24 小时事件', dataIndex: 'events_24h' },
+                { title: '占比', dataIndex: 'percentage', render: (value) => `${value}%` },
+              ]}
+            />
+          </Card>
 
           <Table
             rowKey="id"

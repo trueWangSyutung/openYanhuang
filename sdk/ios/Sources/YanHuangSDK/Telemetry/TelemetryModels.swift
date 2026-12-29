@@ -38,6 +38,8 @@ struct EventReportRequest: Encodable {
     let packageName: String
     let deviceID: String
     let appVersion: String?
+    let manufacturer: String?
+    let romVersion: String?
     let events: [TrackEventPayload]
 
     enum CodingKeys: String, CodingKey {
@@ -45,6 +47,8 @@ struct EventReportRequest: Encodable {
         case packageName = "package_name"
         case deviceID = "device_id"
         case appVersion = "app_version"
+        case manufacturer
+        case romVersion = "rom_version"
         case events
     }
 }

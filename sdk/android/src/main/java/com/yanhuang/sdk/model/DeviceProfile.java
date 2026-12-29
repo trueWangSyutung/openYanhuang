@@ -12,18 +12,22 @@ import java.util.UUID;
 
 public final class DeviceProfile {
     private final String deviceId;
+    private final String manufacturer;
     private final String brand;
     private final String model;
     private final String os;
     private final String osVersion;
+    private final String romVersion;
     private final String appVersion;
 
     private DeviceProfile(Builder builder) {
         this.deviceId = builder.deviceId;
+        this.manufacturer = builder.manufacturer;
         this.brand = builder.brand;
         this.model = builder.model;
         this.os = builder.os;
         this.osVersion = builder.osVersion;
+        this.romVersion = builder.romVersion;
         this.appVersion = builder.appVersion;
     }
 
@@ -47,16 +51,22 @@ public final class DeviceProfile {
         } catch (PackageManager.NameNotFoundException ignored) {
         }
         return builder(deviceId)
+            .manufacturer(Build.MANUFACTURER)
             .brand(Build.BRAND)
             .model(Build.MODEL)
             .os("Android")
             .osVersion(Build.VERSION.RELEASE)
+            .romVersion(Build.DISPLAY != null ? Build.DISPLAY : Build.VERSION.INCREMENTAL)
             .appVersion(appVersion)
             .build();
     }
 
     public String getDeviceId() {
         return deviceId;
+    }
+
+    public String getManufacturer() {
+        return manufacturer;
     }
 
     public String getBrand() {
@@ -75,20 +85,31 @@ public final class DeviceProfile {
         return osVersion;
     }
 
+    public String getRomVersion() {
+        return romVersion;
+    }
+
     public String getAppVersion() {
         return appVersion;
     }
 
     public static final class Builder {
         private final String deviceId;
+        private String manufacturer;
         private String brand;
         private String model;
         private String os;
         private String osVersion;
+        private String romVersion;
         private String appVersion;
 
         private Builder(String deviceId) {
             this.deviceId = deviceId;
+        }
+
+        public Builder manufacturer(String manufacturer) {
+            this.manufacturer = manufacturer;
+            return this;
         }
 
         public Builder brand(String brand) {
@@ -108,6 +129,11 @@ public final class DeviceProfile {
 
         public Builder osVersion(String osVersion) {
             this.osVersion = osVersion;
+            return this;
+        }
+
+        public Builder romVersion(String romVersion) {
+            this.romVersion = romVersion;
             return this;
         }
 

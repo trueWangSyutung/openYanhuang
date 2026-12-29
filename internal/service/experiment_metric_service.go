@@ -42,16 +42,21 @@ type ExperimentMetricReportResult struct {
 }
 
 type ExperimentVariantStats struct {
-	VariantID   uuid.UUID `json:"variant_id"`
-	VariantName string    `json:"variant_name"`
-	IsControl   bool      `json:"is_control"`
-	MetricName  string    `json:"metric_name"`
-	Count       int64     `json:"count"`
-	Mean        float64   `json:"mean"`
-	StdDev      float64   `json:"std_dev"`
-	Lift        float64   `json:"lift"`
-	PValue      float64   `json:"p_value"`
-	Significant bool      `json:"significant"`
+	VariantID          uuid.UUID `json:"variant_id"`
+	VariantName        string    `json:"variant_name"`
+	IsControl          bool      `json:"is_control"`
+	MetricName         string    `json:"metric_name"`
+	Count              int64     `json:"count"`
+	Mean               float64   `json:"mean"`
+	StdDev             float64   `json:"std_dev"`
+	Lift               float64   `json:"lift"`
+	PValue             float64   `json:"p_value"`
+	AdjustedPValue     float64   `json:"adjusted_p_value"`
+	Significant        bool      `json:"significant"`
+	CILower            float64   `json:"ci_lower"`
+	CIUpper            float64   `json:"ci_upper"`
+	BayesianWinProb    float64   `json:"bayesian_win_probability"`
+	SuccessProbability bool      `json:"success_probability_available"`
 }
 
 type ExperimentMetricResult struct {
@@ -249,74 +254,87 @@ func (s *experimentMetricService) buildMetricResult(
 	rows []repository.ExperimentMetricAggregate,
 	confidence float64,
 ) ExperimentMetricResult {
-	variants := make(map[uuid.UUID]model.Variant, len(experiment.Variants))
-	var control *repository.ExperimentMetricAggregate
 	stats := make([]ExperimentVariantStats, 0, len(rows))
+	aggregates := make(map[uuid.UUID]repository.ExperimentMetricAggregate, len(rows))
+	controlKey := uuid.Nil
 	for _, row := range rows {
-		variant := variants[row.VariantID]
+		aggregates[row.VariantID] = row
+		var variant model.Variant
 		for _, candidate := range experiment.Variants {
 			if candidate.ID == row.VariantID {
 				variant = candidate
 				break
 			}
 		}
-		mean := row.Mean
-		variance := 0.0
-		if row.Count > 1 {
-			variance = (row.Squares - row.Mean*row.Mean*float64(row.Count)) / float64(row.Count-1)
-		}
-		if variance < 0 {
-			variance = 0
-		}
+		statsRow := newExperimentStatsRow(row.Count, row.Mean, row.Sum, row.Squares, row.Min, row.Max)
 		stat := ExperimentVariantStats{
 			VariantID:   row.VariantID,
 			VariantName: variant.Name,
 			IsControl:   variant.IsControl,
 			MetricName:  metricName,
 			Count:       row.Count,
-			Mean:        mean,
-			StdDev:      math.Sqrt(variance),
+			Mean:        statsRow.mean,
+			StdDev:      math.Sqrt(statsRow.variance()),
 		}
 		if variant.IsControl {
-			control = &row
+			controlKey = row.VariantID
 			stat.Lift = 0
-			stat.Significant = false
+			stat.AdjustedPValue = 1
 		}
 		stats = append(stats, stat)
 	}
-	result := ExperimentMetricResult{MetricName: metricName, Primary: primary, BetterIs: betterDirection(direction), Variants: stats}
-	if control != nil {
-		result.ControlMean = control.Mean
-		for i := range result.Variants {
-			if result.Variants[i].IsControl {
-				continue
-			}
-			variant := findAggregate(rows, result.Variants[i].VariantID)
-			controlStat := findAggregate(rows, control.VariantID)
-			if variant == nil || controlStat == nil {
-				continue
-			}
-			if controlStat.Mean != 0 {
-				result.Variants[i].Lift = roundFloat((variant.Mean - controlStat.Mean) / math.Abs(controlStat.Mean) * 100)
-			}
-			p := welchP(*controlStat, *variant)
-			result.Variants[i].PValue = p
-			result.Variants[i].Significant = p < (1 - confidence)
-		}
-		result.RecommendedID, result.Recommendation = recommendVariant(result.Variants, result.BetterIs, 1-confidence)
-	} else {
+	result := ExperimentMetricResult{
+		MetricName: metricName,
+		Primary:    primary,
+		BetterIs:   betterDirection(direction),
+		Variants:   stats,
+	}
+	controlAggregate, hasControl := aggregates[controlKey]
+	if !hasControl {
 		result.Recommendation = "no control variant data"
+		return result
 	}
-	return result
-}
+	result.ControlMean = controlAggregate.Mean
+	controlStats := newExperimentStatsRow(controlAggregate.Count, controlAggregate.Mean, controlAggregate.Sum, controlAggregate.Squares, controlAggregate.Min, controlAggregate.Max)
+	pValues := make([]float64, 0, len(result.Variants))
+	indices := make([]int, 0, len(result.Variants))
+	for i := range result.Variants {
+		if result.Variants[i].IsControl {
+			continue
+		}
+		variantAggregate := aggregates[result.Variants[i].VariantID]
+		variantStats := newExperimentStatsRow(variantAggregate.Count, variantAggregate.Mean, variantAggregate.Sum, variantAggregate.Squares, variantAggregate.Min, variantAggregate.Max)
+		if math.Abs(controlStats.mean) > 0 {
+			result.Variants[i].Lift = roundFloat((variantStats.mean - controlStats.mean) / math.Abs(controlStats.mean) * 100)
+		}
+		diff := variantStats.mean - controlStats.mean
+		se := math.Sqrt(controlStats.variance()/float64(controlStats.count) +
+			variantStats.variance()/float64(variantStats.count))
+		if se > 0 {
+			z := normalQuantile(0.5 + confidence/2)
+			result.Variants[i].CILower = roundFloat(diff - z*se)
+			result.Variants[i].CIUpper = roundFloat(diff + z*se)
+		}
+		p := welchStatsP(controlStats, variantStats)
+		result.Variants[i].PValue = p
+		pValues = append(pValues, p)
+		indices = append(indices, i)
 
-func findAggregate(rows []repository.ExperimentMetricAggregate, id uuid.UUID) *repository.ExperimentMetricAggregate {
-	for i := range rows {
-		if rows[i].VariantID == id {
-			return &rows[i]
+		bayesian, ok := betaWinProbability(controlStats, variantStats)
+		result.Variants[i].SuccessProbability = ok
+		if ok {
+			result.Variants[i].BayesianWinProb = bayesian
+		} else if se > 0 {
+			result.Variants[i].BayesianWinProb = roundFloat(normalCDF(diff / se))
 		}
 	}
-	return nil
+	adjusted := benjaminiHochberg(pValues)
+	for i, originalIndex := range indices {
+		result.Variants[originalIndex].AdjustedPValue = adjusted[i]
+		result.Variants[originalIndex].Significant = adjusted[i] < (1 - confidence)
+	}
+	result.RecommendedID, result.Recommendation = recommendVariant(result.Variants, result.BetterIs, 1-confidence)
+	return result
 }
 
 func betterDirection(direction string) string {
@@ -332,7 +350,7 @@ func recommendVariant(stats []ExperimentVariantStats, direction string, alpha fl
 	var best *ExperimentVariantStats
 	bestValue := 0.0
 	for i := range stats {
-		if stats[i].IsControl || !stats[i].Significant || stats[i].PValue >= alpha {
+		if stats[i].IsControl || !stats[i].Significant || stats[i].AdjustedPValue >= alpha {
 			continue
 		}
 		value := stats[i].Mean
@@ -348,32 +366,26 @@ func recommendVariant(stats []ExperimentVariantStats, direction string, alpha fl
 	if best == nil {
 		return nil, "样本不足或结果不显著，暂不推荐胜出变体"
 	}
-	return &best.VariantID, fmt.Sprintf("推荐变体 %s，显著性水平 %.4f", best.VariantName, best.PValue)
+	return &best.VariantID, fmt.Sprintf("推荐变体 %s，多重比较校正后 p=%.4f，贝叶斯胜出概率=%.2f%%", best.VariantName, best.AdjustedPValue, best.BayesianWinProb*100)
 }
 
 func welchP(control repository.ExperimentMetricAggregate, variant repository.ExperimentMetricAggregate) float64 {
-	if control.Count < 2 || variant.Count < 2 {
+	return welchStatsP(
+		newExperimentStatsRow(control.Count, control.Mean, control.Sum, control.Squares, control.Min, control.Max),
+		newExperimentStatsRow(variant.Count, variant.Mean, variant.Sum, variant.Squares, variant.Min, variant.Max),
+	)
+}
+
+func welchStatsP(control, variant experimentStatsRow) float64 {
+	if control.count < 2 || variant.count < 2 {
 		return 1
 	}
-	var1 := sampleVariance(control)
-	var2 := sampleVariance(variant)
-	denominator := var1/float64(control.Count) + var2/float64(variant.Count)
+	denominator := control.variance()/float64(control.count) + variant.variance()/float64(variant.count)
 	if denominator <= 0 {
 		return 1
 	}
-	z := math.Abs(variant.Mean-control.Mean) / math.Sqrt(denominator)
-	return math.Erfc(z / math.Sqrt2)
-}
-
-func sampleVariance(row repository.ExperimentMetricAggregate) float64 {
-	if row.Count < 2 {
-		return 0
-	}
-	variance := (row.Squares - row.Mean*row.Mean*float64(row.Count)) / float64(row.Count-1)
-	if variance < 0 {
-		return 0
-	}
-	return variance
+	z := math.Abs(variant.mean-control.mean) / math.Sqrt(denominator)
+	return roundFloat(math.Erfc(z / math.Sqrt2))
 }
 
 func isExperimentActive(status string) bool {

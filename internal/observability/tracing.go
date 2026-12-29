@@ -16,7 +16,7 @@ import (
 )
 
 // InitTracing 初始化 OpenTelemetry 链路追踪。endpoint 为空时仅启用 W3C 上下文传播。
-func InitTracing(ctx context.Context, endpoint string, serviceName string) (func(), error) {
+func InitTracing(ctx context.Context, endpoint string, serviceName string, sampleRatio float64) (func(), error) {
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
 		propagation.TraceContext{},
 		propagation.Baggage{},
@@ -47,6 +47,7 @@ func InitTracing(ctx context.Context, endpoint string, serviceName string) (func
 	provider := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exporter),
 		sdktrace.WithResource(res),
+		sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(sampleRatio))),
 	)
 	otel.SetTracerProvider(provider)
 	return func() {

@@ -21,15 +21,17 @@ type ConfigService interface {
 }
 
 type DeviceInfo struct {
-	DeviceID    string    `json:"device_id"`
-	Brand       string    `json:"brand"`
-	Model       string    `json:"model"`
-	OS          string    `json:"os"`
-	OSVersion   string    `json:"os_version"`
-	AppVersion  string    `json:"app_version"`
-	IP          string    `json:"ip"`
-	IPProfile   IPProfile `json:"-"`
-	PackageName string    `json:"package_name"` // 应用包名
+	DeviceID     string    `json:"device_id"`
+	Manufacturer string    `json:"manufacturer"`
+	Brand        string    `json:"brand"`
+	Model        string    `json:"model"`
+	OS           string    `json:"os"`
+	OSVersion    string    `json:"os_version"`
+	ROMVersion   string    `json:"rom_version"`
+	AppVersion   string    `json:"app_version"`
+	IP           string    `json:"ip"`
+	IPProfile    IPProfile `json:"-"`
+	PackageName  string    `json:"package_name"` // 应用包名
 }
 
 type ConfigResponse struct {

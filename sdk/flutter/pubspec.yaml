@@ -1,0 +1,22 @@
+name: yanhuang_sdk
+description: YanHuang Flutter SDK for cloud configuration, experiments and privacy-gated telemetry.
+version: 0.3.0
+repository: https://github.com/trueWangSyutung/openYanhuang
+issue_tracker: https://github.com/trueWangSyutung/openYanhuang/issues
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  web_socket_channel: ^3.0.1
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:

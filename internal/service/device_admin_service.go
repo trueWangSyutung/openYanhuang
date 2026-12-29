@@ -10,6 +10,16 @@ import (
 	"github.com/yanhuang/yanhuang/internal/repository"
 )
 
+var deviceDimensionColumns = map[string]string{
+	"manufacturer": "manufacturer",
+	"brand":        "brand",
+	"model":        "model",
+	"os":           "os",
+	"os_version":   "os_version",
+	"rom_version":  "rom_version",
+	"app_version":  "app_version",
+}
+
 func (s *deviceService) List(ctx context.Context, filters DeviceListFilters) ([]model.Device, int64, error) {
 	onlineFrom := s.onlineThreshold()
 	devices, total, err := s.repo.Device.List(s.toRepoQuery(filters, onlineFrom))
@@ -87,6 +97,49 @@ func (s *deviceService) Stats(ctx context.Context, filters DeviceStatsFilters) (
 	}
 	if counts.Total > 0 {
 		stats.SurvivalRate = roundFloat(float64(counts.Online) * 100 / float64(counts.Total))
+	}
+	return stats, nil
+}
+
+func (s *deviceService) DimensionStats(ctx context.Context, filters DeviceDimensionFilters) ([]DeviceDimensionStat, error) {
+	if filters.ProjectID == uuid.Nil {
+		return nil, fmt.Errorf("%w: project_id is required", ErrInvalidParam)
+	}
+	column, ok := deviceDimensionColumns[filters.Dimension]
+	if !ok {
+		return nil, fmt.Errorf("%w: unsupported device dimension", ErrInvalidParam)
+	}
+	topN := filters.TopN
+	if topN <= 0 {
+		topN = 20
+	}
+	now := time.Now().UTC()
+	rows, err := s.repo.Device.DimensionStats(
+		filters.ProjectID,
+		filters.Environment,
+		column,
+		now.Add(-time.Duration(s.cfg.Telemetry.OnlineThresholdMinutes)*time.Minute),
+		now.Add(-7*24*time.Hour),
+		now.Add(-24*time.Hour),
+		topN,
+	)
+	if err != nil {
+		return nil, err
+	}
+	var total int64
+	for _, row := range rows {
+		total += row.Devices
+	}
+	stats := make([]DeviceDimensionStat, 0, len(rows))
+	for _, row := range rows {
+		percentage := 0.0
+		if total > 0 {
+			percentage = roundFloat(float64(row.Devices) * 100 / float64(total))
+		}
+		stats = append(stats, DeviceDimensionStat{
+			Value: row.Value, Devices: row.Devices, Online: row.Online,
+			Active7d: row.Active7d, Events24h: row.Events24h, Percentage: percentage,
+		})
 	}
 	return stats, nil
 }

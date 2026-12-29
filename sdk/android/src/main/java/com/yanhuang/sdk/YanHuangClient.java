@@ -471,10 +471,12 @@ public final class YanHuangClient {
         putIfPresent(body, "app_key", configuration.getAppKey());
         putIfPresent(body, "package_name", configuration.getPackageName());
         putIfPresent(body, "device_id", profile.getDeviceId());
+        putIfPresent(body, "manufacturer", profile.getManufacturer());
         putIfPresent(body, "brand", profile.getBrand());
         putIfPresent(body, "model", profile.getModel());
         putIfPresent(body, "os", profile.getOs());
         putIfPresent(body, "os_version", profile.getOsVersion());
+        putIfPresent(body, "rom_version", profile.getRomVersion());
         putIfPresent(body, "app_version", profile.getAppVersion());
         try {
             body.put("consent", consent);
@@ -508,6 +510,8 @@ public final class YanHuangClient {
         putIfPresent(body, "package_name", configuration.getPackageName());
         putIfPresent(body, "device_id", profile.getDeviceId());
         putIfPresent(body, "app_version", profile.getAppVersion());
+        putIfPresent(body, "manufacturer", profile.getManufacturer());
+        putIfPresent(body, "rom_version", profile.getRomVersion());
         try {
             body.put("events", eventArray);
         } catch (JSONException e) {

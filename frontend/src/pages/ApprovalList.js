@@ -14,6 +14,7 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   CommentOutlined,
+  DiffOutlined,
 } from '@ant-design/icons';
 import { approvalApi } from '../api/api';
 import { useAuthStore } from '../stores/auth';
@@ -43,6 +44,9 @@ function ApprovalList() {
   const [actionTicket, setActionTicket] = useState(null);
   const [actionComment, setActionComment] = useState('');
   const [actionSubmitting, setActionSubmitting] = useState(false);
+  const [diffModalVisible, setDiffModalVisible] = useState(false);
+  const [diffItems, setDiffItems] = useState([]);
+  const [diffLoading, setDiffLoading] = useState(false);
   const { user } = useAuthStore();
   const canApprove = hasPermission(user, 'approval', 'approve');
   const canReject = hasPermission(user, 'approval', 'reject');
@@ -117,6 +121,20 @@ function ApprovalList() {
       fetchApprovals();
     } catch (error) {
       message.error(getErrorMessage(error, '评论失败'));
+    }
+  };
+
+  const openFieldDiff = async (record) => {
+    setDiffModalVisible(true);
+    setDiffLoading(true);
+    setDiffItems([]);
+    try {
+      const res = await approvalApi.fieldDiff(record.id);
+      setDiffItems(res.data.items || []);
+    } catch (error) {
+      message.error(getErrorMessage(error, '获取字段差异失败'));
+    } finally {
+      setDiffLoading(false);
     }
   };
 
@@ -195,6 +213,13 @@ function ApprovalList() {
           )}
           <Button
             type="link"
+            icon={<DiffOutlined />}
+            onClick={() => openFieldDiff(record)}
+          >
+            字段差异
+          </Button>
+          <Button
+            type="link"
             icon={<CommentOutlined />}
             onClick={() => handleComment(record)}
           >
@@ -228,6 +253,27 @@ function ApprovalList() {
         loading={loading}
         rowKey="id"
       />
+
+      <Modal
+        title="字段级变更审查"
+        open={diffModalVisible}
+        onCancel={() => setDiffModalVisible(false)}
+        footer={<Button onClick={() => setDiffModalVisible(false)}>关闭</Button>}
+        width={900}
+      >
+        <Table
+          rowKey="field"
+          loading={diffLoading}
+          dataSource={diffItems}
+          pagination={false}
+          columns={[
+            { title: '字段', dataIndex: 'field', key: 'field' },
+            { title: '变更前', dataIndex: 'before', key: 'before', render: (value) => value || '-' },
+            { title: '变更后', dataIndex: 'after', key: 'after', render: (value) => value || '-' },
+            { title: '类型', dataIndex: 'kind', key: 'kind', render: (value) => <Tag>{value}</Tag> },
+          ]}
+        />
+      </Modal>
 
       <Modal
         title={actionType === 'approve' ? '通过审批' : '驳回审批'}

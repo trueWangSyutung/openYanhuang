@@ -1,8 +1,11 @@
 package service
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/yanhuang/yanhuang/internal/model"
 	"github.com/yanhuang/yanhuang/internal/repository"
 	"gorm.io/gorm"
@@ -47,8 +50,10 @@ var permissionDefs = []permissionDef{
 	{"app", "delete", "删除应用"},
 	{"device", "read", "查看设备"},
 	{"device", "update", "更新设备状态"},
+	{"device", "manage", "重置设备标识与匿名化"},
 	{"device", "delete", "删除设备"},
 	{"device_event", "read", "查看埋点事件"},
+	{"analytics", "read", "执行受控SQL分析查询"},
 	{"environment", "read", "查看环境"},
 	{"environment", "create", "创建环境"},
 	{"environment", "update", "更新环境"},
@@ -180,5 +185,66 @@ func seedRBAC(repo *repository.Repository) error {
 		}
 	}
 
+	return nil
+}
+func seedApprovalTemplates(repo *repository.Repository) error {
+	userID := uuid.Nil
+	var firstUser model.User
+	if err := repo.DB().Order("created_at ASC").First(&firstUser).Error; err == nil {
+		userID = firstUser.ID
+	}
+	templates := []struct {
+		Name     string
+		Code     string
+		Category string
+		Type     string
+		Mode     string
+		Steps    []map[string]interface{}
+	}{
+		{
+			Name: "生产配置双人审批", Code: "production_two_person", Category: "发布管理", Type: "config_publish", Mode: "serial",
+			Steps: []map[string]interface{}{
+				{"order": 1, "role_code": "config_manager", "required": true},
+				{"order": 2, "role_code": "super_admin", "required": true},
+			},
+		},
+		{
+			Name: "实验上线并行审批", Code: "experiment_parallel", Category: "实验", Type: "experiment_start", Mode: "parallel",
+			Steps: []map[string]interface{}{
+				{"order": 1, "role_code": "config_manager", "required": true},
+				{"order": 2, "role_code": "auditor", "required": true},
+			},
+		},
+		{
+			Name: "低风险任一审批人", Code: "low_risk_any_approver", Category: "发布管理", Type: "config_publish", Mode: "any",
+			Steps: []map[string]interface{}{
+				{"order": 1, "role_code": "config_manager", "required": false},
+				{"order": 2, "role_code": "developer", "required": false},
+			},
+		},
+	}
+	for _, item := range templates {
+		var existing model.ApprovalTemplate
+		err := repo.DB().Unscoped().Where("code = ?", item.Code).First(&existing).Error
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		definition, err := json.Marshal(map[string]interface{}{"steps": item.Steps})
+		if err != nil {
+			return err
+		}
+		template := &model.ApprovalTemplate{
+			Name: item.Name, Code: item.Code, Description: "系统内置审批模板，可安装到项目后继续编辑。",
+			Category: item.Category, ApprovalType: item.Type, Environment: "*", Priority: "normal",
+			Mode: item.Mode, TimeoutAction: "hold", Definition: model.RawJSON(definition),
+			Official: true, CreatedBy: userID,
+		}
+		if err := repo.DB().Create(template).Error; err != nil {
+			return fmt.Errorf("seed approval template %s: %w", item.Code, err)
+		}
+	}
 	return nil
 }

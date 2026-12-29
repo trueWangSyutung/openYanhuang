@@ -19,6 +19,7 @@ import {
   UserOutlined,
   LogoutOutlined,
   MobileOutlined,
+  DatabaseOutlined,
   EnvironmentOutlined,
   GlobalOutlined,
   ControlOutlined,
@@ -50,6 +51,12 @@ const menuItems = [
     icon: <MobileOutlined />,
     label: '设备与埋点',
     requires: ['device', 'read'],
+  },
+  {
+    key: '/analytics',
+    icon: <DatabaseOutlined />,
+    label: '数据分析',
+    requires: ['analytics', 'read'],
   },
   {
     key: '/environments',
@@ -92,6 +99,7 @@ const menuItems = [
 function selectedMenuKey(pathname) {
   if (pathname.startsWith('/projects')) return '/projects';
   if (pathname.startsWith('/devices')) return '/devices';
+  if (pathname.startsWith('/analytics')) return '/analytics';
   if (pathname.startsWith('/environments')) return '/environments';
   if (pathname.startsWith('/ip-groups')) return '/ip-groups';
   if (pathname.startsWith('/platform-settings')) return '/platform-settings';
@@ -204,19 +212,19 @@ function MainLayout() {
       <Sider trigger={null} collapsible collapsed={collapsed}>
         <div
           style={{
-            height: 32,
-            margin: 16,
-            background: 'rgba(255, 255, 255, 0.2)',
-            borderRadius: 6,
+            height: 48,
+            margin: 12,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            gap: 8,
             color: 'white',
             fontWeight: 'bold',
-            fontSize: collapsed ? 14 : 16,
+            fontSize: collapsed ? 14 : 17,
           }}
         >
-          {collapsed ? '炎' : '炎黄'}
+          <img src="/logo.png" alt="YanHuang logo" style={{ width: 30, height: 30, objectFit: 'contain' }} />
+          {collapsed ? '炎' : '炎黄 YanHuang'}
         </div>
         <Menu
           theme="dark"

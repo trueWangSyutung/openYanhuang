@@ -45,6 +45,15 @@ type DeviceStatsCounts struct {
 	Events24h   int64 `gorm:"column:events24h"`
 }
 
+// DeviceDimensionRow 设备维度统计结果
+type DeviceDimensionRow struct {
+	Value     string `gorm:"column:dimension_value"`
+	Devices   int64  `gorm:"column:devices"`
+	Online    int64  `gorm:"column:online"`
+	Active7d  int64  `gorm:"column:active_7d"`
+	Events24h int64  `gorm:"column:events_24h"`
+}
+
 // DeviceEventQuery 埋点事件查询条件
 type DeviceEventQuery struct {
 	ProjectID   uuid.UUID
@@ -68,6 +77,7 @@ type DeviceRepository interface {
 	IncrementEventStats(deviceID uuid.UUID, count int64, now time.Time) error
 	List(query DeviceListQuery) ([]model.Device, int64, error)
 	Stats(query DeviceListQuery, onlineFrom, active24hFrom, active7dFrom, active30dFrom, new7dFrom time.Time) (*DeviceStatsCounts, error)
+	DimensionStats(projectID uuid.UUID, environment, column string, onlineFrom, active7dFrom, eventFrom time.Time, topN int) ([]DeviceDimensionRow, error)
 	CountEventsSince(projectID uuid.UUID, environment string, since time.Time) (int64, error)
 	UpdateStatus(id uuid.UUID, status string) error
 	SoftDelete(id uuid.UUID) error
@@ -180,6 +190,41 @@ func (r *deviceRepository) Stats(query DeviceListQuery, onlineFrom, active24hFro
 		COUNT(*) FILTER (WHERE created_at >= ?) AS new7d
 	`, onlineFrom, active24hFrom, active7dFrom, active30dFrom, new7dFrom).Scan(&counts).Error
 	return &counts, err
+}
+
+func (r *deviceRepository) DimensionStats(projectID uuid.UUID, environment, column string, onlineFrom, active7dFrom, eventFrom time.Time, topN int) ([]DeviceDimensionRow, error) {
+	if topN <= 0 || topN > 100 {
+		topN = 20
+	}
+	args := []interface{}{onlineFrom, active7dFrom, eventFrom, projectID}
+	where := "d.deleted_at IS NULL AND d.status = 'registered' AND d.project_id = ?"
+	if environment != "" {
+		where += " AND d.environment = ?"
+		args = append(args, environment)
+	}
+	query := fmt.Sprintf(`
+		SELECT COALESCE(NULLIF(d.%s, ''), 'unknown') AS dimension_value,
+			COUNT(*) AS devices,
+			COUNT(*) FILTER (WHERE d.last_seen_at >= ?) AS online,
+			COUNT(*) FILTER (WHERE d.last_seen_at >= ?) AS active7d,
+			COALESCE(event_stats.events, 0) AS events24h
+		FROM devices d
+		LEFT JOIN LATERAL (
+			SELECT COUNT(*) AS events
+			FROM device_events ev
+			WHERE ev.project_id = d.project_id
+			  AND ev.environment = d.environment
+			  AND ev.device_id = d.device_id
+			  AND ev.event_time >= ?
+		) event_stats ON TRUE
+		WHERE %s
+		GROUP BY 1, event_stats.events
+		ORDER BY devices DESC
+		LIMIT ?`, column, where)
+	args = append(args, topN)
+	var rows []DeviceDimensionRow
+	err := r.db.Raw(query, args...).Scan(&rows).Error
+	return rows, err
 }
 
 func (r *deviceRepository) CountEventsSince(projectID uuid.UUID, environment string, since time.Time) (int64, error) {

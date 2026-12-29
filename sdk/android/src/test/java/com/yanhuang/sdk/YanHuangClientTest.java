@@ -60,10 +60,12 @@ public class YanHuangClientTest {
             "ak_demo",
             "com.example.demo",
             DeviceProfile.builder("device-1")
+                .manufacturer("Google")
                 .brand("Google")
                 .model("Pixel 8")
                 .os("Android")
                 .osVersion("15")
+                .romVersion("AP4A.250105.002")
                 .appVersion("2.0.0")
                 .build()
         );
@@ -95,10 +97,12 @@ public class YanHuangClientTest {
         assertEquals("ak_demo", parsed.queryParameter("app_key"));
         assertEquals("com.example.demo", parsed.queryParameter("package_name"));
         assertEquals("device-1", parsed.queryParameter("device_id"));
+        assertEquals("Google", parsed.queryParameter("device_manufacturer"));
         assertEquals("Google", parsed.queryParameter("device_brand"));
         assertEquals("Pixel 8", parsed.queryParameter("device_model"));
         assertEquals("Android", parsed.queryParameter("device_os"));
         assertEquals("15", parsed.queryParameter("device_os_version"));
+        assertEquals("AP4A.250105.002", parsed.queryParameter("device_rom_version"));
         assertEquals("2.0.0", parsed.queryParameter("app_version"));
     }
 
@@ -455,10 +459,12 @@ public class YanHuangClientTest {
             + "\"environment\":\"production\","
             + "\"device_id\":\"device-1\","
             + "\"app_id\":\"app-uuid\","
+            + "\"manufacturer\":\"Google\","
             + "\"brand\":\"Google\","
             + "\"model\":\"Pixel 8\","
             + "\"os\":\"Android\","
             + "\"os_version\":\"15\","
+            + "\"rom_version\":\"AP4A.250105.002\","
             + "\"app_version\":\"2.0.0\","
             + "\"status\":\"registered\","
             + "\"consent_granted\":true,"

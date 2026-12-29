@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
@@ -28,6 +29,7 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	otelgorm "gorm.io/plugin/opentelemetry/tracing"
 )
 
 const legacyDefaultJWTSecret = "your-jwt-secret-key-change-in-production"
@@ -66,6 +68,17 @@ func main() {
 	validateJWTSecret(cfg)
 	validateSecurityKey(cfg)
 
+	tracingCtx, cancelTracing := context.WithCancel(context.Background())
+	defer cancelTracing()
+	shutdownTracing, err := observability.InitTracing(tracingCtx, cfg.Observability.OTelEndpoint, cfg.Observability.OTelServiceName, cfg.Observability.SampleRatio)
+	if err != nil {
+		slog.Warn("otel_tracing_init_failed", "error", err)
+	}
+	defer func() {
+		cancelTracing()
+		shutdownTracing()
+	}()
+
 	switch cfg.Server.Mode {
 	case gin.ReleaseMode, gin.TestMode:
 		gin.SetMode(cfg.Server.Mode)
@@ -77,6 +90,9 @@ func main() {
 	db, err := gorm.Open(postgres.Open(cfg.Database.DSN), &gorm.Config{})
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
+	}
+	if err := db.Use(otelgorm.NewPlugin()); err != nil {
+		slog.Warn("gorm_otel_plugin_init_failed", "error", err)
 	}
 	sqlDB, err := db.DB()
 	if err != nil {
@@ -107,23 +123,25 @@ func main() {
 	hub := realtime.NewHub(c, cfg.Server.AllowedOrigins)
 	defer hub.Close()
 
-	tracingCtx, cancelTracing := context.WithCancel(context.Background())
-	defer cancelTracing()
-	shutdownTracing, err := observability.InitTracing(tracingCtx, cfg.Observability.OTelEndpoint, cfg.Observability.OTelServiceName)
-	if err != nil {
-		slog.Warn("otel_tracing_init_failed", "error", err)
+	var analyticsDB *sql.DB
+	if cfg.Analytics.DatabaseDSN != "" {
+		analyticsDB, err = sql.Open("postgres", cfg.Analytics.DatabaseDSN)
+		if err != nil {
+			slog.Warn("analytics_database_open_failed", "error", err)
+			analyticsDB = nil
+		} else {
+			analyticsDB.SetMaxOpenConns(5)
+			analyticsDB.SetMaxIdleConns(1)
+			analyticsDB.SetConnMaxLifetime(10 * time.Minute)
+			defer analyticsDB.Close()
+		}
 	}
-	shutdownTracingFn := func() {
-		cancelTracing()
-		shutdownTracing()
-	}
-	defer shutdownTracingFn()
 
 	// 初始化 Prometheus 指标
 	metrics := observability.New()
 
 	// 初始化Service
-	svc := service.New(repo, cfg, c, hub, metrics)
+	svc := service.New(repo, cfg, c, hub, metrics, analyticsDB)
 
 	// 初始化默认管理员用户与RBAC数据
 	if err := svc.Auth.InitDefaultAdmin(); err != nil {
@@ -138,6 +156,9 @@ func main() {
 	}
 	if err := svc.ExperimentMetric.StartMaintenance(maintenanceCtx); err != nil {
 		log.Printf("Warning: Failed to start experiment metric maintenance: %v", err)
+	}
+	if err := svc.AuditLog.StartMaintenance(maintenanceCtx); err != nil {
+		log.Printf("Warning: Failed to start audit log maintenance: %v", err)
 	}
 	if err := svc.Approval.StartTimeoutChecker(maintenanceCtx); err != nil {
 		log.Printf("Warning: Failed to start approval timeout checker: %v", err)
@@ -310,6 +331,9 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 			auditLogs := authenticated.Group("/audit-logs")
 			{
 				auditLogs.GET("", perm("audit_log", "read"), h.AuditLog.List)
+				auditLogs.GET("/search", perm("audit_log", "read"), h.AuditLog.Search)
+				auditLogs.GET("/export", perm("audit_log", "read"), h.AuditLog.Export)
+				auditLogs.GET("/retention-policy", perm("audit_log", "read"), h.AuditLog.RetentionPolicy)
 				auditLogs.GET("/:id", perm("audit_log", "read"), h.AuditLog.GetByID)
 			}
 
@@ -347,7 +371,9 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				// 环境管理
 				projects.POST("/:project_id/environments", projectPerm("environment", "create"), h.Environment.Create)
 				projects.GET("/:project_id/environments", projectPerm("environment", "read"), h.Environment.List)
+				projects.POST("/:project_id/environments/sync/preview", projectPerm("environment", "read"), h.Environment.PreviewSync)
 				projects.POST("/:project_id/environments/sync", projectPerm("environment", "sync"), h.Environment.Sync)
+				projects.GET("/:project_id/environments/sync-records", projectPerm("environment", "read"), h.Environment.ListSyncRecords)
 
 				// IP 地址组
 				projects.POST("/:project_id/ip-groups", projectPerm("ip_group", "create"), h.IPGroup.Create)
@@ -356,6 +382,7 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				// 审批规则与通知渠道
 				projects.POST("/:project_id/approval-rules", projectPerm("approval_rule", "create"), h.ApprovalRule.Create)
 				projects.GET("/:project_id/approval-rules", projectPerm("approval_rule", "read"), h.ApprovalRule.List)
+				projects.POST("/:project_id/approval-templates/:template_id/install", projectPerm("approval_rule", "create"), h.ApprovalTemplate.Install)
 				projects.POST("/:project_id/notification-channels", projectPerm("notification", "create"), h.Notification.Create)
 				projects.GET("/:project_id/notification-channels", projectPerm("notification", "read"), h.Notification.List)
 			}
@@ -413,6 +440,7 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				approvals.GET("/my", h.Approval.ListMyTickets)
 				approvals.GET("/pending", perm("approval", "read"), h.Approval.ListPendingTickets)
 				approvals.GET("/:id", resourcePerm("approval_tickets", "id", "approval", "read"), h.Approval.GetTicketByID)
+				approvals.GET("/:id/field-diff", resourcePerm("approval_tickets", "id", "approval", "read"), h.Approval.FieldDiff)
 				approvals.POST("/:id/approve", resourcePerm("approval_tickets", "id", "approval", "approve"), h.Approval.Approve)
 				approvals.POST("/:id/reject", resourcePerm("approval_tickets", "id", "approval", "reject"), h.Approval.Reject)
 				approvals.POST("/:id/comment", resourcePerm("approval_tickets", "id", "approval", "read"), h.Approval.Comment)
@@ -432,6 +460,16 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				users.POST("/:id/roles", perm("user", "manage"), h.User.AddRole)
 				users.PUT("/:id/roles", perm("user", "manage"), h.Role.AssignUserRoles)
 				users.DELETE("/:id/roles/:role_id", perm("user", "manage"), h.User.RemoveRole)
+			}
+
+			// SQL 分析查询
+			analytics := authenticated.Group("/analytics")
+			{
+				analytics.POST("/sql/query", perm("analytics", "read"), h.Analytics.Query)
+				analytics.POST("/funnels", perm("analytics", "read"), h.Analytics.Funnel)
+				analytics.POST("/retention", perm("analytics", "read"), h.Analytics.Retention)
+				analytics.POST("/event-properties", perm("analytics", "read"), h.Analytics.EventProperties)
+				analytics.POST("/exports", perm("analytics", "read"), h.Analytics.Export)
 			}
 
 			// 角色与细粒度权限
@@ -463,8 +501,11 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 			{
 				devices.GET("", perm("device", "read"), h.Device.List)
 				devices.GET("/stats", perm("device", "read"), h.Device.Stats)
+				devices.GET("/dimensions", perm("device", "read"), h.Device.DimensionStats)
 				devices.GET("/:id", resourcePerm("devices", "id", "device", "read"), h.Device.GetByID)
 				devices.POST("/:id/status", resourcePerm("devices", "id", "device", "update"), h.Device.UpdateStatus)
+				devices.POST("/:id/identifier/reset", resourcePerm("devices", "id", "device", "manage"), h.Device.ResetIdentifier)
+				devices.POST("/:id/anonymize", resourcePerm("devices", "id", "device", "manage"), h.Device.Anonymize)
 				devices.DELETE("/:id", resourcePerm("devices", "id", "device", "delete"), h.Device.Delete)
 			}
 
@@ -480,6 +521,7 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				environments.GET("/:environment_id", resourcePerm("environments", "environment_id", "environment", "read"), h.Environment.GetByID)
 				environments.PUT("/:environment_id", resourcePerm("environments", "environment_id", "environment", "update"), h.Environment.Update)
 				environments.DELETE("/:environment_id", resourcePerm("environments", "environment_id", "environment", "delete"), h.Environment.Delete)
+				environments.POST("/sync-records/:sync_id/rollback", perm("environment", "sync"), h.Environment.RollbackSync)
 			}
 
 			// IP 地址组详情
@@ -496,6 +538,16 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				approvalRules.GET("/:rule_id", resourcePerm("approval_rules", "rule_id", "approval_rule", "read"), h.ApprovalRule.GetByID)
 				approvalRules.PUT("/:rule_id", resourcePerm("approval_rules", "rule_id", "approval_rule", "update"), h.ApprovalRule.Update)
 				approvalRules.DELETE("/:rule_id", resourcePerm("approval_rules", "rule_id", "approval_rule", "delete"), h.ApprovalRule.Delete)
+			}
+
+			// 审批模板市场
+			approvalTemplates := authenticated.Group("/approval-templates")
+			{
+				approvalTemplates.GET("", perm("approval_rule", "read"), h.ApprovalTemplate.List)
+				approvalTemplates.POST("", perm("approval_rule", "create"), h.ApprovalTemplate.Create)
+				approvalTemplates.GET("/:template_id", perm("approval_rule", "read"), h.ApprovalTemplate.GetByID)
+				approvalTemplates.PUT("/:template_id", perm("approval_rule", "update"), h.ApprovalTemplate.Update)
+				approvalTemplates.DELETE("/:template_id", perm("approval_rule", "delete"), h.ApprovalTemplate.Delete)
 			}
 
 			// 通知渠道详情

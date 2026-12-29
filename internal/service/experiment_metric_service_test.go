@@ -30,7 +30,7 @@ func TestRecommendVariantIgnoresInsignificant(t *testing.T) {
 	winner := uuid.New()
 	stats := []ExperimentVariantStats{
 		{VariantID: control, VariantName: "A", IsControl: true, Mean: 1},
-		{VariantID: winner, VariantName: "B", Mean: 2, PValue: 0.2, Significant: false},
+		{VariantID: winner, VariantName: "B", Mean: 2, AdjustedPValue: 0.2, Significant: false},
 	}
 	id, reason := recommendVariant(stats, "higher", 0.05)
 	if id != nil {
@@ -44,8 +44,8 @@ func TestRecommendVariantSelectsBestSignificant(t *testing.T) {
 	winner := uuid.New()
 	stats := []ExperimentVariantStats{
 		{VariantID: control, VariantName: "A", IsControl: true, Mean: 1},
-		{VariantID: loser, VariantName: "B", Mean: 1.2, PValue: 0.01, Significant: true},
-		{VariantID: winner, VariantName: "C", Mean: 1.5, PValue: 0.001, Significant: true},
+		{VariantID: loser, VariantName: "B", Mean: 1.2, AdjustedPValue: 0.01, Significant: true},
+		{VariantID: winner, VariantName: "C", Mean: 1.5, AdjustedPValue: 0.001, Significant: true},
 	}
 	id, reason := recommendVariant(stats, "higher", 0.05)
 	if id == nil || *id != winner {
@@ -54,8 +54,8 @@ func TestRecommendVariantSelectsBestSignificant(t *testing.T) {
 }
 
 func TestSampleVarianceNeverNegative(t *testing.T) {
-	row := repository.ExperimentMetricAggregate{Count: 2, Mean: 1, Squares: 2}
-	if math.Signbit(sampleVariance(row)) {
+	row := newExperimentStatsRow(2, 1, 2, 2, 1, 1)
+	if math.Signbit(row.variance()) {
 		t.Fatal("expected non-negative variance")
 	}
 }
