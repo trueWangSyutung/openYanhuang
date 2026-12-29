@@ -382,6 +382,8 @@ val snapshot = client.fetchGroupConfig("homepage_recommend")
 | Nginx HTTPS | [nginx/nginx.ssl.conf.example](nginx/nginx.ssl.conf.example) | TLS、HSTS、API 限流与 WebSocket 长连接 |
 | IP 地理 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#ip-地理与合规配置) | MaxMind 离线数据库挂载与合规说明 |
 
+生产环境根路径 `/` 提供官网首页，管理控制台位于 `/admin/`；API 继续由 Nginx 反代 `/api/` 到回环端口。
+
 ## 数据与合规设计
 
 - 埋点与实验指标按 UTC 日分区，支持批量写入、过期分区清理和幂等上报。

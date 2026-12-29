@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 - 实验 AI 解读、审批 AI 摘要、配置 AI 提案、巡检去重/静默/通知
 - AI Markdown 统一 DOMPurify 清洗渲染与 Provider 失败降级路径
 - 顶部导航常驻 AI 助手入口与右侧抽屉 Agent 对话
+- 项目官网首页：根路径 `/` 展示产品能力、AI、SDK、架构与部署，管理后台迁移至 `/admin/`
 - Agent SSE 流式输出、停止生成、多轮上下文和项目上下文自动绑定
 - React 管理端数据分析页面、跨环境同步差异页面、设备隐私操作、审批模板安装和字段差异弹窗
 - 大厂 CRM 风格界面改造：统一设计 Token、PageShell、MetricCard、SectionCard、FilterBar、StatusTag、DataTable

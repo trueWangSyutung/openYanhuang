@@ -16,13 +16,14 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$B
 
 (
   cd frontend
-  REACT_APP_API_BASE=/api/v1 CI=true npm run build
+  PUBLIC_URL=/admin REACT_APP_API_BASE=/api/v1 CI=true npm run build
 )
 
-ssh "$SSH_TARGET" "mkdir -p '$REMOTE_ROOT/bin' '/etc/yanhuang' '$WEB_ROOT' /etc/nginx/snippets"
+ssh "$SSH_TARGET" "mkdir -p '$REMOTE_ROOT/bin' '/etc/yanhuang' '$WEB_ROOT/admin' /etc/nginx/snippets"
 scp "$BUILD_DIR/yanhuang-linux-amd64" "$SSH_TARGET:$REMOTE_ROOT/bin/yanhuang.new"
 scp deploy/binary/yanhuang.service "$SSH_TARGET:/tmp/yanhuang.service"
-rsync -az --delete --exclude '.well-known' --exclude 'yanhuang-backup-*' frontend/build/ "$SSH_TARGET:$WEB_ROOT/"
+rsync -az --delete --exclude '.well-known' --exclude 'yanhuang-backup-*' website/ "$SSH_TARGET:$WEB_ROOT/"
+rsync -az --delete frontend/build/ "$SSH_TARGET:$WEB_ROOT/admin/"
 scp deploy/binary/nginx-api-snippet.conf "$SSH_TARGET:/etc/nginx/snippets/yanhuang-api.conf"
 
 ssh "$SSH_TARGET" \
@@ -74,5 +75,6 @@ sleep 4
 systemctl is-active yanhuang
 REMOTE
 
-echo "Frontend: $ORIGIN"
+echo "Website: $ORIGIN"
+echo "Admin console: $ORIGIN/admin/"
 echo "API/WebSocket proxied from $ORIGIN/api/ and $ORIGIN/api/v1/ws/ to 127.0.0.1:$API_PORT"

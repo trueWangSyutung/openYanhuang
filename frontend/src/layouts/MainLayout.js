@@ -244,7 +244,7 @@ function MainLayout() {
             borderBottom: '1px solid rgba(255,255,255,.08)',
           }}
         >
-          <img src="/logo.png" alt="YanHuang logo" style={{ width: 32, height: 32, objectFit: 'contain' }} />
+          <img src={`${process.env.PUBLIC_URL}/logo.png`} alt="YanHuang logo" style={{ width: 32, height: 32, objectFit: 'contain' }} />
           {!collapsed && <span>炎黄 YanHuang</span>}
         </div>
         <Menu

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>炎黄 YanHuang — 开源云配置、AB 实验与设备治理平台</title>
+  <meta name="description" content="炎黄 YanHuang 是面向应用与设备的开源云配置、AB 实验、设备治理与遥测平台，支持 iOS、Android、Flutter、KMP SDK 和私有化部署。" />
+  <link rel="icon" href="/assets/favicon.png" type="image/png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-a"></div>
+  <div class="bg-orb orb-b"></div>
+
+  <header class="site-header" id="top">
+    <nav class="nav container">
+      <a class="brand" href="/">
+        <img src="/assets/logo.png" alt="YanHuang logo" />
+        <span class="brand-text">炎黄 <b>YanHuang</b></span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="展开导航" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="nav-links" id="navLinks">
+        <a href="#features">能力</a>
+        <a href="#ai">AI 助手</a>
+        <a href="#sdk">SDK</a>
+        <a href="#architecture">架构</a>
+        <a href="#deploy">部署</a>
+        <a href="https://truewangsyutung.github.io/openYanhuang/" target="_blank" rel="noreferrer">文档</a>
+        <a class="nav-cta" href="/admin/">进入管理后台</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero container">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span>Open Source · Self-hosted · Enterprise Ready</div>
+        <h1>让配置、实验与设备治理<br /><span class="gradient-text">运行在同一朵云上</span></h1>
+        <p class="lead">
+          炎黄 YanHuang 为应用与设备提供云端配置下发、灰度放量、AB 实验、设备画像、KV 埋点、受控 SQL 分析和 AI Agent。
+          一套平台，覆盖从发布到增长的全链路。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/admin/">进入管理后台 <span class="arrow">→</span></a>
+          <a class="btn btn-ghost" href="https://truewangsyutung.github.io/openYanhuang/" target="_blank" rel="noreferrer">阅读文档</a>
+          <a class="btn btn-ghost" href="https://github.com/trueWangSyutung/openYanhuang" target="_blank" rel="noreferrer">GitHub</a>
+        </div>
+        <div class="hero-trust">
+          <span>4 端 SDK</span>
+          <span>10 MiB KV</span>
+          <span>按日分区</span>
+          <span>RBAC + 审计</span>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="dashboard-card">
+          <div class="dash-top">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <span>YanHuang Control Plane</span>
+            <span class="live"><span class="pulse"></span>live</span>
+          </div>
+          <div class="dash-metrics">
+            <div class="dash-metric">
+              <small>在线设备</small>
+              <strong>12,840</strong>
+              <em>存活率 92.4%</em>
+            </div>
+            <div class="dash-metric">
+              <small>运行实验</small>
+              <strong>6</strong>
+              <em>2 个显著胜出</em>
+            </div>
+            <div class="dash-metric">
+              <small>24h 事件</small>
+              <strong>1.28M</strong>
+              <em>分区写入</em>
+            </div>
+          </div>
+          <div class="dash-panel">
+            <div class="panel-head"><span>设备活跃趋势</span><span class="tag">7 days</span></div>
+            <div class="bars">
+              <i style="--h:38%"></i><i style="--h:52%"></i><i style="--h:46%"></i><i style="--h:64%"></i>
+              <i style="--h:58%"></i><i style="--h:78%"></i><i style="--h:88%"></i>
+            </div>
+          </div>
+          <div class="dash-row">
+            <div class="mini-card">
+              <small>实验分组</small>
+              <div class="variant"><span>A 对照</span><b>10.2%</b></div>
+              <div class="variant"><span>B 新方案</span><b class="up">12.8%</b></div>
+            </div>
+            <div class="mini-card">
+              <small>设备维度</small>
+              <div class="meta-line"><span>Android 15</span><span>42%</span></div>
+              <div class="meta-line"><span>iOS 19</span><span>31%</span></div>
+              <div class="meta-line"><span>HyperOS</span><span>17%</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats container">
+      <div class="stat"><strong>4</strong><span>iOS / Android / Flutter / KMP SDK</span></div>
+      <div class="stat"><strong>10 MiB</strong><span>单个埋点 value 上限</span></div>
+      <div class="stat"><strong>Daily</strong><span>事件与指标按日分区</span></div>
+      <div class="stat"><strong>Zero</strong><span>默认不向第三方发送遥测</span></div>
+    </section>
+
+    <section class="section container" id="features">
+      <div class="section-head">
+        <span class="kicker">Platform Capabilities</span>
+        <h2>从配置发布到增长分析，一个平台闭环</h2>
+        <p>模块化后端、统一权限模型和完整审计，让团队把精力放在业务而不是脚手架。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-icon">CFG</div>
+          <h3>云配置中心</h3>
+          <p>项目、环境、配置组、键值项、版本历史与回滚；支持草稿、审批、发布、归档独立流转。</p>
+          <ul><li>策略定向与灰度放量</li><li>跨环境差异预览与回滚</li><li>IP 地址组与地域条件</li></ul>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">AB</div>
+          <h3>AB 实验</h3>
+          <p>多变体流量分配、定向条件、指标上报与决策看板，支持频率派与贝叶斯分析。</p>
+          <ul><li>置信区间与显著胜出推荐</li><li>Benjamini-Hochberg 校正</li><li>贝叶斯胜出概率</li></ul>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">DEV</div>
+          <h3>设备治理与埋点</h3>
+          <p>设备注册、心跳、在线状态、存活率与多维画像；KV 埋点和实验指标统一入库。</p>
+          <ul><li>厂商 / 型号 / 系统 / ROM 维度</li><li>标识重置与匿名化 API</li><li>按日分区与幂等写入</li></ul>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">SQL</div>
+          <h3>受控数据分析</h3>
+          <p>只读 SQL、漏斗、留存、事件属性和 CSV 导出；AST/Token 守卫、表白名单与超时限制。</p>
+          <ul><li>只读事务与行数上限</li><li>项目隔离占位符</li><li>结果缓存加速</li></ul>
+        </article>
+        <article class="feature-card feature-highlight">
+          <div class="feature-icon">AI</div>
+          <h3>AI 助手与成本治理</h3>
+          <p>流式 Agent 对话、两段式 NL2SQL、实验解读、审批摘要和异常巡检，内置 Token 预算与消耗统计。</p>
+          <ul><li>OpenAI 兼容 / Ollama 私有化</li><li>Golden Set 回归评测</li><li>降级回退与审计</li></ul>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">SEC</div>
+          <h3>安全与合规</h3>
+          <p>隐私授权门控、RBAC、项目归属校验、TOTP、AES-GCM 加密和审计日志保留策略。</p>
+          <ul><li>最小化数据采集</li><li>审计合规导出</li><li>OpenTelemetry + Prometheus</li></ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section ai-section" id="ai">
+      <div class="container ai-grid">
+        <div>
+          <span class="kicker light">AI Agent</span>
+          <h2>让大模型成为平台操作入口，而不是黑盒</h2>
+          <p class="ai-lead">
+            顶部导航常驻 AI Agent，右侧抽屉流式对话，自动绑定当前项目上下文。
+            所有数据访问继续走平台守卫，LLM 不直接触达写路径。
+          </p>
+          <div class="ai-points">
+            <div><b>两段式 NL2SQL</b><span>先生成 SQL，用户确认后再执行，可随时回退手动 SQL</span></div>
+            <div><b>成本可控</b><span>全局 / 项目日预算与月预算、用户限流、Schema 裁剪缓存</span></div>
+            <div><b>可回归</b><span>24 条 Golden Set，覆盖占位符、表名、时间范围与 LIMIT</span></div>
+          </div>
+        </div>
+        <div class="chat-preview">
+          <div class="chat-head"><span class="agent-dot"></span> YanHuang AI Agent <small>streaming</small></div>
+          <div class="bubble user">这个项目目前有哪些实验？设备存活率怎么样？</div>
+          <div class="bubble ai">
+            <p>当前项目有 <b>6</b> 个实验，其中 <b>3</b> 个正在运行；设备总量 <b>12,840</b>，在线约 <b>11,866</b> 台，存活率 <b>92.4%</b>。</p>
+            <p class="typing">正在结合设备维度与实验指标生成建议<span>▍</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="sdk">
+      <div class="section-head">
+        <span class="kicker">Client SDK</span>
+        <h2>四端 SDK，同一套隐私与遥测语义</h2>
+        <p>隐私同意前禁止读取、上传和下载；设备画像、配置拉取、实验分组与事件上报保持一致。</p>
+      </div>
+      <div class="sdk-grid">
+        <div class="sdk-card"><span class="sdk-badge">Swift</span><h3>iOS SDK</h3><p>Swift Package，URLSession，async/await 与回调 API。</p></div>
+        <div class="sdk-card"><span class="sdk-badge">Java</span><h3>Android SDK</h3><p>OkHttp，同步/异步 API，AAR 发布，支持 Jetpack Compose Demo。</p></div>
+        <div class="sdk-card"><span class="sdk-badge">Dart</span><h3>Flutter SDK</h3><p>http + web_socket_channel，隐私门控与 10 MiB 本地校验。</p></div>
+        <div class="sdk-card"><span class="sdk-badge">Kotlin</span><h3>KMP SDK</h3><p>Ktor Client，Android/JVM/iOS 共享逻辑与协程接口。</p></div>
+      </div>
+    </section>
+
+    <section class="section container" id="architecture">
+      <div class="section-head">
+        <span class="kicker">Architecture</span>
+        <h2>分层清晰，可单体运行，也可按需拆分</h2>
+      </div>
+      <div class="arch-diagram">
+        <div class="arch-layer">
+          <span class="layer-label">接入层</span>
+          <div class="layer-items"><i>PC 管理端</i><i>iOS / Android</i><i>Flutter / KMP</i><i>第三方应用</i></div>
+        </div>
+        <div class="arch-arrow">↓ HTTP / WebSocket / SSE ↓</div>
+        <div class="arch-layer">
+          <span class="layer-label">网关层</span>
+          <div class="layer-items"><i>Nginx</i><i>JWT / TOTP</i><i>RBAC</i><i>审计 / 限流</i></div>
+        </div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-layer primary">
+          <span class="layer-label">服务层</span>
+          <div class="layer-items"><i>配置中心</i><i>AB 实验</i><i>设备治理</i><i>数据分析</i><i>AI Agent</i><i>审批流程</i></div>
+        </div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-layer">
+          <span class="layer-label">基础与存储</span>
+          <div class="layer-items"><i>PostgreSQL</i><i>Redis</i><i>分区事件表</i><i>MaxMind</i><i>OpenTelemetry</i><i>通知渠道</i></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="deploy">
+      <div class="deploy-grid">
+        <div>
+          <span class="kicker">Deployment</span>
+          <h2>私有化部署，数据留在自己的基础设施</h2>
+          <p>支持 Docker Compose、Ubuntu 二进制 + systemd + Nginx、Kubernetes；生产部署只需一个域名和 HTTPS。</p>
+          <div class="deploy-options">
+            <div><b>Docker Compose</b><span>本地评估与团队开发</span></div>
+            <div><b>Ubuntu Binary</b><span>单机生产、Nginx port 80 反代</span></div>
+            <div><b>Kubernetes</b><span>多副本、滚动更新与可观测性</span></div>
+          </div>
+        </div>
+        <div class="terminal">
+          <div class="terminal-head"><i></i><i></i><i></i><span>deploy</span></div>
+          <pre><code><span class="c-dim"># 构建并发布到服务器</span>
+git push origin main
+bash deploy/binary/deploy.sh
+
+<span class="c-dim"># 验证</span>
+curl http://your-domain/health
+<span class="c-ok">{"database":"ok","redis":"ok","status":"ok"}</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta container">
+      <div class="cta-card">
+        <div>
+          <h2>准备好把配置、实验和设备数据统一起来了吗？</h2>
+          <p>登录管理后台创建第一个项目，或从 GitHub 和文档开始自托管部署。</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="/admin/">进入管理后台</a>
+          <a class="btn btn-ghost" href="https://truewangsyutung.github.io/openYanhuang/" target="_blank" rel="noreferrer">查看文档</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="/"><img src="/assets/logo.png" alt="YanHuang logo" /><span class="brand-text">炎黄 <b>YanHuang</b></span></a>
+        <p>开源云配置、AB 实验、设备治理与遥测平台。</p>
+      </div>
+      <div><h4>产品</h4><a href="#features">平台能力</a><a href="#ai">AI 助手</a><a href="#sdk">客户端 SDK</a><a href="#architecture">系统架构</a></div>
+      <div><h4>资源</h4><a href="https://truewangsyutung.github.io/openYanhuang/" target="_blank" rel="noreferrer">在线文档</a><a href="https://github.com/trueWangSyutung/openYanhuang/releases" target="_blank" rel="noreferrer">Release</a><a href="https://github.com/trueWangSyutung/openYanhuang" target="_blank" rel="noreferrer">GitHub</a></div>
+      <div><h4>快速入口</h4><a href="/admin/">管理后台</a><a href="https://truewangsyutung.github.io/openYanhuang/sdk/overview.html" target="_blank" rel="noreferrer">SDK 总览</a><a href="https://truewangsyutung.github.io/openYanhuang/legal/privacy.html" target="_blank" rel="noreferrer">隐私政策</a></div>
+    </div>
+    <div class="container footer-bottom">© <span id="year"></span> YanHuang 炎黄 · Open Source under MIT License</div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

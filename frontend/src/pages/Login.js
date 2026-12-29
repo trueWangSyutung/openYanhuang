@@ -127,7 +127,7 @@ function Login() {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <img src="/logo.png" alt="YanHuang logo" style={{ width: 64, height: 64, objectFit: 'contain' }} />
+          <img src={`${process.env.PUBLIC_URL}/logo.png`} alt="YanHuang logo" style={{ width: 64, height: 64, objectFit: 'contain' }} />
           <h1 style={{ fontSize: 28, margin: '12px 0 4px', color: '#1F2933' }}>炎黄 YanHuang</h1>
           <p style={{ color: '#667085', margin: 0 }}>开源云配置、AB 实验与设备治理平台</p>
         </div>
