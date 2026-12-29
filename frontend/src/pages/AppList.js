@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Table,
   Button,
   Space,
   Modal,
@@ -9,7 +8,6 @@ import {
   Input,
   message,
   Typography,
-  Tag,
   Tooltip,
 } from 'antd';
 import {
@@ -22,9 +20,10 @@ import {
   StopOutlined,
 } from '@ant-design/icons';
 import { appApi } from '../api/api';
+import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
 import { APP_STATUS_LABELS, getErrorMessage } from '../utils/labels';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 function AppList() {
   const { projectId } = useParams();
@@ -179,11 +178,7 @@ function AppList() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (text) => (
-        <Tag color={text === 'active' ? 'green' : 'red'}>
-          {APP_STATUS_LABELS[text] || text}
-        </Tag>
-      ),
+      render: (text) => <StatusTag value={text} label={APP_STATUS_LABELS[text] || text} />,
     },
     {
       title: '创建时间',
@@ -231,38 +226,19 @@ function AppList() {
   ];
 
   return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-        }}
-      >
-        <Title level={4}>应用管理</Title>
+    <PageShell
+      title="应用管理"
+      description="应用用于客户端 SDK 接入，每个应用拥有唯一 App Key。"
+      actions={(
         <Space>
-          <Button onClick={() => navigate(`/projects/${projectId}`)}>
-            返回项目
-          </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-            创建应用
-          </Button>
+          <Button onClick={() => navigate(`/projects/${projectId}`)}>返回项目</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建应用</Button>
         </Space>
-      </div>
-
-      <div style={{ marginBottom: 16, padding: 16, background: '#f5f5f5', borderRadius: 8 }}>
-        <Text type="secondary">
-          应用用于客户端SDK接入。每个应用拥有唯一的App Key，客户端需要使用App Key和包名来获取配置。
-        </Text>
-      </div>
-
-      <Table
-        columns={columns}
-        dataSource={apps}
-        loading={loading}
-        rowKey="id"
-      />
+      )}
+    >
+      <SectionCard>
+        <DataTable columns={columns} dataSource={apps} loading={loading} />
+      </SectionCard>
 
       <Modal
         title={editingApp ? '编辑应用' : '创建应用'}
@@ -323,7 +299,7 @@ function AppList() {
           <Text code copyable>{appSecret}</Text>
         </div>
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

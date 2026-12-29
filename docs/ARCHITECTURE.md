@@ -44,7 +44,7 @@ frontend/src/api
 └── index.js               聚合导出
 ```
 
-页面位于 `frontend/src/pages`，布局和公共能力分别位于 `layouts`、`stores`、`utils`。`SubUserPermissions.js` 负责子用户、全局/项目角色和自定义权限矩阵。
+页面位于 `frontend/src/pages`，统一布局组件位于 `frontend/src/components`，设计 Token 位于 `frontend/src/theme/tokens.js`。公共组件包括 PageShell、MetricCard、SectionCard、FilterBar、StatusTag 和 DataTable。`SubUserPermissions.js` 负责子用户、全局/项目角色和自定义权限矩阵。
 
 ## 部署
 

@@ -3,24 +3,29 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Alert,
   Button,
-  Card,
   Col,
   DatePicker,
   Progress,
   Row,
   Space,
-  Statistic,
-  Table,
   Tag,
   Typography,
   message,
 } from 'antd';
-import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  ArrowLeftOutlined,
+  ExperimentOutlined,
+  ReloadOutlined,
+  RiseOutlined,
+  SafetyCertificateOutlined,
+} from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { DataTable, MetricCard, PageShell, SectionCard, StatusTag } from '../components';
 import { experimentMetricApi } from '../api/api';
 import { getErrorMessage } from '../utils/labels';
+import { spacing } from '../theme/tokens';
 
-const { Title } = Typography;
+const { Text } = Typography;
 
 function ExperimentMetricsDashboard() {
   const { id } = useParams();
@@ -49,60 +54,122 @@ function ExperimentMetricsDashboard() {
     fetchDashboard();
   }, [fetchDashboard]);
 
+  const primary = dashboard?.metrics?.find((item) => item.primary) || dashboard?.metrics?.[0];
+  const totalSamples = (primary?.variants || []).reduce((sum, item) => sum + (item.count || 0), 0);
+  const significantCount = (primary?.variants || []).filter((item) => item.significant).length;
+
   const columns = [
-    { title: '变体', dataIndex: 'variant_name', key: 'variant_name', render: (value, record) => (
-      <Space>{value || record.variant_id}{record.is_control && <Tag>对照组</Tag>}</Space>
-    ) },
-    { title: '样本量', dataIndex: 'count', key: 'count' },
-    { title: '均值', dataIndex: 'mean', key: 'mean', render: (value) => value.toFixed(4) },
-    { title: '标准差', dataIndex: 'std_dev', key: 'std_dev', render: (value) => value.toFixed(4) },
-    { title: '相对变化', dataIndex: 'lift', key: 'lift', render: (value) => `${value.toFixed(2)}%` },
-    { title: 'P 值', dataIndex: 'p_value', key: 'p_value', render: (value) => value.toFixed(6) },
-    { title: '显著性', dataIndex: 'significant', key: 'significant', render: (value) => (
-      <Tag color={value ? 'green' : 'default'}>{value ? '显著' : '不显著'}</Tag>
-    ) },
+    {
+      title: '变体',
+      dataIndex: 'variant_name',
+      key: 'variant_name',
+      fixed: 'left',
+      render: (value, record) => (
+        <Space>
+          <Text strong>{value || record.variant_id}</Text>
+          {record.is_control && <Tag>对照组</Tag>}
+        </Space>
+      ),
+    },
+    { title: '样本量', dataIndex: 'count', key: 'count', width: 110 },
+    { title: '均值', dataIndex: 'mean', key: 'mean', width: 120, render: (value) => Number(value || 0).toFixed(4) },
+    {
+      title: '相对提升',
+      dataIndex: 'lift',
+      key: 'lift',
+      width: 120,
+      render: (value) => `${Number(value || 0).toFixed(2)}%`,
+    },
+    {
+      title: '95% 置信区间',
+      key: 'confidence_interval',
+      width: 220,
+      render: (_, record) => record.is_control
+        ? '-'
+        : `${Number(record.ci_lower || 0).toFixed(4)} 至 ${Number(record.ci_upper || 0).toFixed(4)}`,
+    },
+    { title: '原始 p 值', dataIndex: 'p_value', key: 'p_value', width: 130, render: (value) => Number(value || 0).toFixed(6) },
+    { title: 'BH 校正 p', dataIndex: 'adjusted_p_value', key: 'adjusted_p_value', width: 130, render: (value) => Number(value || 0).toFixed(6) },
+    {
+      title: '贝叶斯胜出概率',
+      dataIndex: 'bayesian_win_probability',
+      key: 'bayesian_win_probability',
+      width: 170,
+      render: (value, record) => record.is_control ? '-' : `${Number(value || 0).toFixed(2)}%`,
+    },
+    {
+      title: '结论',
+      dataIndex: 'significant',
+      key: 'significant',
+      width: 110,
+      render: (value) => <StatusTag value={value ? 'active' : 'draft'} label={value ? '显著' : '不显著'} />,
+    },
   ];
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>实验指标看板</Title>
-        <Space>
+    <PageShell
+      title="实验决策看板"
+      description="结合频率检验、多重比较校正和贝叶斯胜出概率评估实验结果。"
+      actions={(
+        <Space wrap>
           <DatePicker.RangePicker showTime value={range} onChange={setRange} />
           <Button icon={<ReloadOutlined />} onClick={fetchDashboard}>刷新</Button>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>返回</Button>
         </Space>
-      </div>
-      {loading && <Alert message="正在计算统计显著性" type="info" showIcon style={{ marginBottom: 16 }} />}
-      {dashboard?.metrics?.length === 0 && !loading && <Alert message="当前时间范围内没有指标上报数据" type="warning" showIcon />}
-      <Row gutter={[16, 16]}>
+      )}
+    >
+      <Row gutter={[spacing.md, spacing.md]}>
+        <Col xs={12} lg={6}><MetricCard title="核心指标" value={primary?.metric_name || '暂无'} icon={<ExperimentOutlined />} /></Col>
+        <Col xs={12} lg={6}><MetricCard title="总样本量" value={totalSamples} loading={loading} /></Col>
+        <Col xs={12} lg={6}><MetricCard title="显著变体" value={significantCount} tone={significantCount ? 'success' : 'default'} loading={loading} /></Col>
+        <Col xs={12} lg={6}><MetricCard title="推荐结论" value={primary?.recommended_variant_id ? '已形成' : '观察中'} icon={<SafetyCertificateOutlined />} tone={primary?.recommended_variant_id ? 'success' : 'warning'} /></Col>
+      </Row>
+
+      {loading && <Alert style={{ marginTop: spacing.md }} message="正在重新计算统计结果" type="info" showIcon />}
+      {!loading && !dashboard?.metrics?.length && (
+        <Alert style={{ marginTop: spacing.md }} message="当前时间范围内没有指标上报数据" type="warning" showIcon />
+      )}
+
+      <Row gutter={[spacing.md, spacing.md]} style={{ marginTop: spacing.md }}>
         {(dashboard?.metrics || []).map((metric) => (
-          <Col xs={24} xl={12} key={metric.metric_name}>
-            <Card
+          <Col xs={24} key={metric.metric_name}>
+            <SectionCard
               title={metric.metric_name}
-              extra={<Tag color={metric.primary ? 'blue' : 'default'}>{metric.primary ? '核心指标' : '普通指标'}</Tag>}
+              extra={(
+                <Space>
+                  <Tag color={metric.primary ? 'blue' : undefined}>{metric.primary ? '核心指标' : '普通指标'}</Tag>
+                  <Text type="secondary">方向：{metric.better_direction === 'lower' ? '越低越好' : '越高越好'}</Text>
+                </Space>
+              )}
             >
-              <Row gutter={12} style={{ marginBottom: 16 }}>
-                <Col span={8}><Statistic title="对照组均值" value={metric.control_mean} precision={4} /></Col>
-                <Col span={8}><Statistic title="胜出推荐" value={metric.recommended_variant_id ? '有' : '暂无'} /></Col>
-                <Col span={8}>
-                  <div style={{ marginTop: 8 }}>
-                    <Progress type="dashboard" percent={Math.min(metric.variants.reduce((sum, item) => sum + item.count, 0) / 100, 100)} size={72} />
+              <Row gutter={[spacing.md, spacing.md]} style={{ marginBottom: spacing.md }}>
+                <Col xs={24} md={16}>
+                  <Alert
+                    message={metric.recommendation}
+                    description="建议结合样本量、运行时长和业务波动解读；校正后 p 值用于控制多重比较假阳性。"
+                    type={metric.recommended_variant_id ? 'success' : 'info'}
+                    showIcon
+                  />
+                </Col>
+                <Col xs={24} md={8}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <Progress type="circle" percent={Math.min(Math.round(totalSamples / 100), 100)} size={72} />
+                    <div><Text type="secondary">样本进度</Text><Space><RiseOutlined /><Text strong>{totalSamples}</Text></Space></div>
                   </div>
                 </Col>
               </Row>
-              <Alert
-                message={metric.recommendation}
-                description={`推荐方向：${metric.better_direction === 'lower' ? '越低越好' : '越高越好'}；置信水平 95%`}
-                type={metric.recommended_variant_id ? 'success' : 'info'}
-                style={{ marginBottom: 16 }}
+              <DataTable
+                size="small"
+                pagination={false}
+                columns={columns}
+                dataSource={metric.variants}
+                rowKey={(record) => `${record.variant_id}-${record.metric_name}`}
               />
-              <Table rowKey={(record) => `${record.variant_id}-${record.metric_name}`} size="small" columns={columns} dataSource={metric.variants} pagination={false} />
-            </Card>
+            </SectionCard>
           </Col>
         ))}
       </Row>
-    </div>
+    </PageShell>
   );
 }
 

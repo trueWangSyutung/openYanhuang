@@ -296,6 +296,8 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 			authenticated.DELETE("/me/2fa", h.Auth.DisableTOTP)
 
 			// 概览统计（当前登录用户视角）
+			authenticated.GET("/dashboard/summary", h.Dashboard.Summary)
+			authenticated.GET("/dashboard/activity", h.Dashboard.Activity)
 			authenticated.GET("/stats/overview", func(ctx *gin.Context) {
 				_, projectTotal, err := svc.Project.List(1, 1)
 				if err != nil {

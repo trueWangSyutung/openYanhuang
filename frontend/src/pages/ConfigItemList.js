@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Table,
   Button,
   Space,
   Modal,
@@ -9,7 +8,6 @@ import {
   Input,
   Select,
   message,
-  Typography,
   Tag,
   Drawer,
   Timeline,
@@ -24,15 +22,14 @@ import {
   InboxOutlined,
 } from '@ant-design/icons';
 import { configItemApi } from '../api/api';
+import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
 import {
   CHANGE_TYPE_LABELS,
-  CONFIG_ITEM_STATUS_COLORS,
   CONFIG_ITEM_STATUS_LABELS,
   VALUE_TYPE_LABELS,
   getErrorMessage,
 } from '../utils/labels';
 
-const { Title } = Typography;
 
 function ConfigItemList() {
   const { groupId } = useParams();
@@ -197,11 +194,7 @@ function ConfigItemList() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (text) => (
-        <Tag color={CONFIG_ITEM_STATUS_COLORS[text]}>
-          {CONFIG_ITEM_STATUS_LABELS[text] || text}
-        </Tag>
-      ),
+      render: (text) => <StatusTag value={text} label={CONFIG_ITEM_STATUS_LABELS[text] || text} />,
     },
     {
       title: '操作',
@@ -242,30 +235,19 @@ function ConfigItemList() {
   ];
 
   return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-        }}
-      >
-        <Title level={4}>配置项管理</Title>
+    <PageShell
+      title="配置项管理"
+      description="维护键值配置、发布状态、版本历史和回滚记录。"
+      actions={(
         <Space>
           <Button onClick={() => navigate(-1)}>返回</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-            创建配置项
-          </Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建配置项</Button>
         </Space>
-      </div>
-
-      <Table
-        columns={columns}
-        dataSource={items}
-        loading={loading}
-        rowKey="id"
-      />
+      )}
+    >
+      <SectionCard>
+        <DataTable columns={columns} dataSource={items} loading={loading} />
+      </SectionCard>
 
       <Modal
         title={editingItem ? '编辑配置项' : '创建配置项'}
@@ -343,7 +325,7 @@ function ConfigItemList() {
           }))}
         />
       </Drawer>
-    </div>
+    </PageShell>
   );
 }
 

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button,
-  Card,
   Col,
   Form,
   Input,
@@ -13,7 +12,6 @@ import {
   Switch,
   Table,
   Tag,
-  Typography,
   Alert,
   Descriptions,
   message,
@@ -26,9 +24,10 @@ import {
   SyncOutlined,
 } from '@ant-design/icons';
 import { environmentApi, projectApi } from '../api/api';
+import { DataTable, FilterBar, PageShell, SectionCard, StatusTag } from '../components';
+import { spacing } from '../theme/tokens';
 import { ENV_LABELS, getErrorMessage } from '../utils/labels';
 
-const { Title } = Typography;
 
 function EnvironmentList() {
   const [form] = Form.useForm();
@@ -183,7 +182,7 @@ function EnvironmentList() {
     { title: '排序', dataIndex: 'sort', key: 'sort', width: 80 },
     { title: '编码', dataIndex: 'code', key: 'code', render: (value) => ENV_LABELS[value] || value },
     { title: '名称', dataIndex: 'name', key: 'name' },
-    { title: '状态', dataIndex: 'status', key: 'status', render: (value) => <Tag color={value === 'active' ? 'green' : 'red'}>{value}</Tag> },
+    { title: '状态', dataIndex: 'status', key: 'status', render: (value) => <StatusTag value={value} label={value === 'active' ? '启用' : value} /> },
     { title: '默认', dataIndex: 'is_default', key: 'is_default', render: (value) => value ? <Tag color="blue">默认</Tag> : '-' },
     {
       title: '操作',
@@ -202,37 +201,41 @@ function EnvironmentList() {
   ];
 
   return (
-    <div>
-      <Title level={4}>环境管理</Title>
-      <Card style={{ marginBottom: 16 }}>
+    <PageShell
+      title="环境管理"
+      description="管理项目环境、跨环境差异预览、同步记录和回滚。"
+      actions={(
+        <Space wrap>
+          <Button icon={<ReloadOutlined />} onClick={() => { fetchEnvironments(); fetchSyncRecords(); }}>刷新</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+            setEditing(null);
+            form.setFieldsValue({ status: 'active', sort: 100, is_default: false });
+            setModalOpen(true);
+          }}>创建环境</Button>
+          <Button icon={<SyncOutlined />} onClick={() => {
+            syncForm.setFieldsValue({ project_id: projectId });
+            setSyncOpen(true);
+          }}>跨环境同步</Button>
+        </Space>
+      )}
+    >
+      <FilterBar>
         <Form form={form} layout="inline">
           <Form.Item name="project_id" label="项目" rules={[{ required: true }]}>
             <Select
               showSearch
               optionFilterProp="label"
-              style={{ width: 260 }}
+              style={{ width: 280 }}
               options={projects.map((item) => ({ value: item.id, label: item.name }))}
             />
           </Form.Item>
-          <Form.Item>
-            <Space>
-              <Button icon={<ReloadOutlined />} onClick={fetchEnvironments}>刷新</Button>
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-                setEditing(null);
-                form.setFieldsValue({ status: 'active', sort: 100, is_default: false });
-                setModalOpen(true);
-              }}>创建环境</Button>
-              <Button icon={<SyncOutlined />} onClick={() => {
-                syncForm.setFieldsValue({ project_id: projectId });
-                setSyncOpen(true);
-              }}>跨环境同步</Button>
-            </Space>
-          </Form.Item>
         </Form>
-      </Card>
-      <Table rowKey="id" loading={loading} columns={columns} dataSource={environments} pagination={false} />
+      </FilterBar>
+      <SectionCard title="环境列表" style={{ marginBottom: spacing.md }}>
+        <DataTable loading={loading} columns={columns} dataSource={environments} pagination={false} />
+      </SectionCard>
 
-      <Card title="同步记录" style={{ marginTop: 16 }}>
+      <SectionCard title="同步记录">
         <Table
           rowKey="id"
           size="small"
@@ -248,7 +251,7 @@ function EnvironmentList() {
               title: '状态',
               dataIndex: 'status',
               key: 'status',
-              render: (value) => <Tag color={value === 'applied' ? 'green' : 'default'}>{value}</Tag>,
+              render: (value) => <StatusTag value={value} label={value === 'applied' ? '已应用' : '已回滚'} />,
             },
             {
               title: '操作',
@@ -259,7 +262,7 @@ function EnvironmentList() {
             },
           ]}
         />
-      </Card>
+      </SectionCard>
 
       <Modal title={editing ? '编辑环境' : '创建环境'} open={modalOpen} onCancel={() => setModalOpen(false)} onOk={() => form.submit()}>
         <Form form={form} layout="vertical" onFinish={handleSubmit}>
@@ -367,7 +370,7 @@ function EnvironmentList() {
           </>
         )}
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

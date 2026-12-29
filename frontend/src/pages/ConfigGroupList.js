@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Table,
   Button,
   Space,
   Modal,
@@ -9,14 +8,12 @@ import {
   Input,
   Select,
   message,
-  Typography,
-  Tag,
 } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { configGroupApi } from '../api/api';
+import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
 import { getErrorMessage } from '../utils/labels';
 
-const { Title } = Typography;
 
 function ConfigGroupList() {
   const { projectId } = useParams();
@@ -110,11 +107,7 @@ function ConfigGroupList() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (text) => (
-        <Tag color={text === 'active' ? 'green' : 'default'}>
-          {text === 'active' ? '启用' : text === 'disabled' ? '禁用' : text}
-        </Tag>
-      ),
+      render: (text) => <StatusTag value={text} label={text === 'active' ? '启用' : text === 'disabled' ? '禁用' : text} />,
     },
     {
       title: '操作',
@@ -150,32 +143,19 @@ function ConfigGroupList() {
   ];
 
   return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-        }}
-      >
-        <Title level={4}>配置组合管理</Title>
+    <PageShell
+      title="配置组合管理"
+      description="按业务域组织配置项，并进入具体配置发布流程。"
+      actions={(
         <Space>
-          <Button onClick={() => navigate(`/projects/${projectId}`)}>
-            返回项目
-          </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-            创建配置组合
-          </Button>
+          <Button onClick={() => navigate(`/projects/${projectId}`)}>返回项目</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建配置组合</Button>
         </Space>
-      </div>
-
-      <Table
-        columns={columns}
-        dataSource={groups}
-        loading={loading}
-        rowKey="id"
-      />
+      )}
+    >
+      <SectionCard>
+        <DataTable columns={columns} dataSource={groups} loading={loading} />
+      </SectionCard>
 
       <Modal
         title={editingGroup ? '编辑配置组合' : '创建配置组合'}
@@ -206,7 +186,7 @@ function ConfigGroupList() {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

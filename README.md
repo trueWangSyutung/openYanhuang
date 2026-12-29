@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo/yanhuang-logo-256.png" alt="YanHuang logo" width="128" height="128" />
+
 # 炎黄 YanHuang
 
 **面向应用与设备的开源云配置、实验与遥测平台**
@@ -96,23 +98,101 @@ cd sdk/kmp && ./gradlew jvmTest compileKotlinIosSimulatorArm64
 ## 架构
 
 ```mermaid
-flowchart LR
-    IOS["iOS SDK"] --> API["Go API"]
-    Android["Android SDK"] --> API
-    Flutter["Flutter SDK"] --> API
-    KMP["KMP SDK"] --> API
-    Browser["React Admin"] --> Nginx["Nginx"]
-    Nginx --> API
-    Nginx --> WS["WebSocket Hub"]
+flowchart TB
+  classDef access fill:#E8F1F8,stroke:#1769AA,color:#1F2933
+  classDef gateway fill:#FFF4E5,stroke:#F79009,color:#1F2933
+  classDef service fill:#EDF9F1,stroke:#12A150,color:#1F2933
+  classDef infra fill:#F3F0FF,stroke:#7A5AF8,color:#1F2933
+  classDef storage fill:#E6F7FF,stroke:#0E9384,color:#1F2933
+  classDef runtime fill:#FCE7F3,stroke:#C11574,color:#1F2933
 
-    API --> PG[("PostgreSQL\n配置 / 实验 / 设备 / 分区事件")]
-    API --> Redis[("Redis\n缓存 / Pub/Sub")]
-    API --> Geo["MaxMind .mmdb"]
-    API --> Notify["Webhook / Email / IM"]
-    Prometheus["Prometheus"] --> API
-    API --> OTel["OpenTelemetry"]
-    WS --> Devices["Registered Devices"]
-    API --> Devices
+  subgraph L1["前端展示层"]
+    direction LR
+    PC["PC 管理端"]:::access
+    IOS["iOS SDK"]:::access
+    AND["Android SDK"]:::access
+    FLU["Flutter SDK"]:::access
+    KMP["KMP SDK"]:::access
+    DEMO["Compose Demo"]:::access
+  end
+
+  subgraph L2["接入与控制层"]
+    direction LR
+    NGINX["Nginx 反向代理"]:::gateway
+    TLS["HTTPS / WSS"]:::gateway
+    AUTH["JWT / TOTP / RBAC"]:::gateway
+    AUDIT["请求 ID / 审计 / 限流"]:::gateway
+  end
+
+  subgraph L3["服务应用层"]
+    direction LR
+    PROJECT["项目与环境"]:::service
+    CONFIG["配置中心"]:::service
+    STRATEGY["放量策略"]:::service
+    EXPERIMENT["AB 实验"]:::service
+    DEVICE["设备治理"]:::service
+    TELEMETRY["KV 埋点"]:::service
+    APPROVAL["审批工作流"]:::service
+    ANALYTICS["SQL / 漏斗 / 留存 / 导出"]:::service
+    REALTIME["WebSocket 推送"]:::service
+  end
+
+  subgraph L4["基础服务层"]
+    direction LR
+    CACHE["Redis 缓存"]:::infra
+    PUBSUB["Redis Pub/Sub"]:::infra
+    GEO["MaxMind IP 地理"]:::infra
+    NOTIFY["Webhook / 邮件 / IM"]:::infra
+    CRYPTO["AES-GCM / TOTP"]:::infra
+    OBS["Prometheus / OpenTelemetry"]:::infra
+  end
+
+  subgraph L5["存储技术层"]
+    direction LR
+    PG[("PostgreSQL\n配置 / 实验 / 设备")]:::storage
+    EVENTS[("device_events\n按日 RANGE 分区")]:::storage
+    METRICS[("experiment_metric_reports\n按日分区")]:::storage
+    AUDITLOG[("audit_logs\n保留策略与导出")]:::storage
+  end
+
+  subgraph L6["运行与交付层"]
+    direction LR
+    DEV["开发"]:::runtime
+    GIT["GitHub / CI"]:::runtime
+    IMAGE["Docker 镜像"]:::runtime
+    BIN["Ubuntu 二进制"]:::runtime
+    K8S["Kubernetes"]:::runtime
+    OPS["Nginx / 监控 / 告警"]:::runtime
+  end
+
+  L1 -->|"HTTP / WebSocket"| L2
+  L2 --> L3
+  L3 --> L4
+  L3 --> L5
+  L4 --> L5
+  TELEMETRY -->|"批量写入"| EVENTS
+  EXPERIMENT -->|"指标聚合"| METRICS
+  APPROVAL -->|"流程事件"| NOTIFY
+  REALTIME -->|"跨副本广播"| PUBSUB
+  PUBSUB --> L1
+  CONFIG --> CACHE
+  STRATEGY --> GEO
+  DEVICE --> PG
+  AUDIT --> AUDITLOG
+  L6 --> L2
+  L6 --> L3
+```
+
+```mermaid
+flowchart LR
+  A["用户同意隐私政策"] --> B["SDK 初始化"]
+  B --> C["设备注册 / 心跳"]
+  C --> D["配置与实验拉取"]
+  D --> E["业务事件上报"]
+  E --> F["分区存储与聚合"]
+  F --> G["CRM 工作台分析"]
+  G --> H["审批发布 / 回滚"]
+  H --> D
 ```
 
 完整模块边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
@@ -263,6 +343,7 @@ val snapshot = client.fetchGroupConfig("homepage_recommend")
 | 实验指标 | `POST /api/v1/metrics/experiments/{experiment_id}/reports` |
 | 设备指标 | `GET /api/v1/devices/stats` |
 | 设备维度 | `GET /api/v1/devices/dimensions` |
+| 运营工作台 | `GET /api/v1/dashboard/summary` · `GET /api/v1/dashboard/activity` |
 | 受控 SQL 分析 | `POST /api/v1/analytics/sql/query` |
 | 漏斗、留存与属性 | `POST /api/v1/analytics/funnels` · `retention` · `event-properties` |
 | CSV 数据导出 | `POST /api/v1/analytics/exports` |

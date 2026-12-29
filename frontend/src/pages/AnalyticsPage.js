@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Button,
-  Card,
   DatePicker,
   Form,
   Input,
@@ -12,15 +11,14 @@ import {
   Table,
   Tabs,
   Tag,
-  Typography,
   message,
 } from 'antd';
 import dayjs from 'dayjs';
 import { DownloadOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { analyticsApi, projectApi } from '../api/api';
+import { FilterBar, PageShell, SectionCard } from '../components';
 
 const { TextArea } = Input;
-const { Title } = Typography;
 
 const TABLES = [
   { value: 'devices', label: '设备' },
@@ -195,29 +193,26 @@ function AnalyticsPage() {
   const exportTableName = Form.useWatch('table_name', exportForm) || 'devices';
 
   return (
-    <div>
-      <Title level={4}>数据分析</Title>
-      <Card style={{ marginBottom: 16 }}>
-        <Space wrap>
-          <span>项目</span>
-          <Select
-            showSearch
-            optionFilterProp="label"
-            style={{ width: 280 }}
-            value={projectId || undefined}
-            onChange={setProjectId}
-            options={projects.map((item) => ({ value: item.id, label: item.name }))}
-          />
-          <span>环境</span>
-          <Select style={{ width: 150 }} value={environment} onChange={setEnvironment} options={[
-            { value: '', label: '全部' },
-            { value: 'dev', label: '开发环境' },
-            { value: 'staging', label: '预发布环境' },
-            { value: 'production', label: '生产环境' },
-          ]} />
-          <Tag color="blue">SQL 仅允许 SELECT、表白名单和行数上限</Tag>
-        </Space>
-      </Card>
+    <PageShell title="数据分析" description="SQL、漏斗、留存、事件属性和合规导出统一入口。">
+      <FilterBar>
+        <span>项目</span>
+        <Select
+          showSearch
+          optionFilterProp="label"
+          style={{ width: 280 }}
+          value={projectId || undefined}
+          onChange={setProjectId}
+          options={projects.map((item) => ({ value: item.id, label: item.name }))}
+        />
+        <span>环境</span>
+        <Select style={{ width: 150 }} value={environment} onChange={setEnvironment} options={[
+          { value: '', label: '全部' },
+          { value: 'dev', label: '开发环境' },
+          { value: 'staging', label: '预发布环境' },
+          { value: 'production', label: '生产环境' },
+        ]} />
+        <Tag color="blue">SQL 仅允许 SELECT、表白名单和行数上限</Tag>
+      </FilterBar>
 
       <Tabs
         activeKey={activeTab}
@@ -227,7 +222,7 @@ function AnalyticsPage() {
             key: 'sql',
             label: 'SQL 查询',
             children: (
-              <Card>
+              <SectionCard>
                 <Space direction="vertical" style={{ width: '100%' }}>
                   <TextArea rows={8} value={sql} onChange={(e) => setSql(e.target.value)} />
                   <Space>
@@ -252,14 +247,14 @@ function AnalyticsPage() {
                     </>
                   )}
                 </Space>
-              </Card>
+              </SectionCard>
             ),
           },
           {
             key: 'export',
             label: '数据导出',
             children: (
-              <Card>
+              <SectionCard>
                 <Form
                   form={exportForm}
                   layout="vertical"
@@ -288,14 +283,14 @@ function AnalyticsPage() {
                     导出 CSV
                   </Button>
                 </Form>
-              </Card>
+              </SectionCard>
             ),
           },
           {
             key: 'funnel',
             label: '留存漏斗',
             children: (
-              <Card>
+              <SectionCard>
                 <Form form={funnelForm} layout="vertical" onFinish={runFunnel} initialValues={{
                   range: [dayjs().subtract(7, 'day'), dayjs()], window_hours: 24,
                   steps: [{ event_name: 'demo_view_product' }, { event_name: 'demo_add_cart' }, { event_name: 'demo_checkout_completed' }],
@@ -343,14 +338,14 @@ function AnalyticsPage() {
                     ]}
                   />
                 )}
-              </Card>
+              </SectionCard>
             ),
           },
           {
             key: 'retention',
             label: '用户留存',
             children: (
-              <Card>
+              <SectionCard>
                 <Form form={retentionForm} layout="vertical" onFinish={runRetention} initialValues={{
                   range: [dayjs().subtract(28, 'day'), dayjs()], windows: '1,3,7,14,30',
                 }}>
@@ -379,14 +374,14 @@ function AnalyticsPage() {
                     ]}
                   />
                 )}
-              </Card>
+              </SectionCard>
             ),
           },
           {
             key: 'properties',
             label: '事件属性',
             children: (
-              <Card>
+              <SectionCard>
                 <Form form={propertyForm} layout="vertical" onFinish={runProperties} initialValues={{
                   range: [dayjs().subtract(7, 'day'), dayjs()], limit: 20,
                 }}>
@@ -420,12 +415,12 @@ function AnalyticsPage() {
                     ]}
                   />
                 )}
-              </Card>
+              </SectionCard>
             ),
           },
         ]}
       />
-    </div>
+    </PageShell>
   );
 }
 

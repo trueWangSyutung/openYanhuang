@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Table,
   Button,
   Space,
   Modal,
@@ -12,7 +11,6 @@ import {
   Switch,
   Card,
   message,
-  Typography,
   Tag,
 } from 'antd';
 import {
@@ -25,15 +23,14 @@ import {
   BarChartOutlined,
 } from '@ant-design/icons';
 import { experimentApi, configGroupApi } from '../api/api';
+import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
 import {
   ENV_COLORS,
   ENV_LABELS,
-  EXPERIMENT_STATUS_COLORS,
   EXPERIMENT_STATUS_LABELS,
   getErrorMessage,
 } from '../utils/labels';
 
-const { Title } = Typography;
 
 function ExperimentList() {
   const { projectId } = useParams();
@@ -250,11 +247,7 @@ function ExperimentList() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (text) => (
-        <Tag color={EXPERIMENT_STATUS_COLORS[text]}>
-          {EXPERIMENT_STATUS_LABELS[text] || text}
-        </Tag>
-      ),
+      render: (text) => <StatusTag value={text} label={EXPERIMENT_STATUS_LABELS[text] || text} />,
     },
     {
       title: '变体数量',
@@ -335,32 +328,23 @@ function ExperimentList() {
   ];
 
   return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-        }}
-      >
-        <Title level={4}>AB实验管理</Title>
+    <PageShell
+      title="AB 实验管理"
+      description="管理流量变体、启动生命周期和统计决策看板。"
+      actions={(
         <Space>
-          <Button onClick={() => navigate(`/projects/${projectId}`)}>
-            返回项目
-          </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-            创建实验
-          </Button>
+          <Button onClick={() => navigate(`/projects/${projectId}`)}>返回项目</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建实验</Button>
         </Space>
-      </div>
-
-      <Table
-        columns={columns}
-        dataSource={experiments}
-        loading={loading}
-        rowKey="id"
-      />
+      )}
+    >
+      <SectionCard>
+        <DataTable
+          columns={columns}
+          dataSource={experiments}
+          loading={loading}
+        />
+      </SectionCard>
 
       <Modal
         title={editingExperiment ? '编辑实验' : '创建实验'}
@@ -477,7 +461,7 @@ function ExperimentList() {
           </Form.List>
         </Form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

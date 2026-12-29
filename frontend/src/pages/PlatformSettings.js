@@ -17,8 +17,9 @@ import {
   Typography,
   message,
 } from 'antd';
-import { DeleteOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons';
 import { approvalRuleApi, approvalTemplateApi, notificationApi, projectApi } from '../api/api';
+import { FilterBar, PageShell } from '../components';
 import { getErrorMessage } from '../utils/labels';
 
 const { Title } = Typography;
@@ -193,17 +194,17 @@ function PlatformSettings() {
   ];
 
   return (
-    <div>
-      <Title level={4}>流程与通知配置</Title>
-      <Card style={{ marginBottom: 16 }}>
-        <Space>
-          <span>项目</span>
-          <Select value={projectId} style={{ width: 300 }} onChange={setProjectId}
-            showSearch optionFilterProp="label"
-            options={projects.map((item) => ({ value: item.id, label: item.name }))} />
-          <Button onClick={() => { fetchRules(); fetchChannels(); }}>刷新</Button>
-        </Space>
-      </Card>
+    <PageShell
+      title="流程与通知配置"
+      description="集中管理审批规则、通知渠道和可复用审批模板。"
+      actions={<Button icon={<ReloadOutlined />} onClick={() => { fetchRules(); fetchChannels(); fetchTemplates(); }}>刷新</Button>}
+    >
+      <FilterBar>
+        <span>项目</span>
+        <Select value={projectId} style={{ width: 320 }} onChange={setProjectId}
+          showSearch optionFilterProp="label"
+          options={projects.map((item) => ({ value: item.id, label: item.name }))} />
+      </FilterBar>
       <Tabs items={[
         {
           key: 'rules',
@@ -310,7 +311,7 @@ function PlatformSettings() {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

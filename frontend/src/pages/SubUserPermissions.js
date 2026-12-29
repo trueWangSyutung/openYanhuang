@@ -29,9 +29,11 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { permissionApi, projectApi, roleApi, userApi } from '../api/api';
+import { FilterBar, PageShell, StatusTag } from '../components';
+import { spacing } from '../theme/tokens';
 import { USER_STATUS_LABELS, getErrorMessage } from '../utils/labels';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 const SYSTEM_ROLE_CODES = ['super_admin', 'admin', 'config_manager', 'developer', 'auditor', 'viewer'];
 
@@ -285,7 +287,7 @@ function SubUserPermissions() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (value) => <Tag color={value === 'active' ? 'green' : 'red'}>{USER_STATUS_LABELS[value] || value}</Tag>,
+      render: (value) => <StatusTag value={value} label={USER_STATUS_LABELS[value] || value} />,
     },
     {
       title: '操作',
@@ -342,51 +344,42 @@ function SubUserPermissions() {
   ];
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div>
-          <Title level={4} style={{ margin: 0 }}>子用户权限</Title>
-          <Text type="secondary">管理项目成员、预置角色、全局角色与自定义细粒度权限</Text>
-        </div>
-        <Button icon={<ReloadOutlined />} onClick={refresh}>刷新</Button>
-      </div>
-
-      <Card style={{ marginBottom: 16 }}>
-        <Row gutter={16} align="middle">
-          <Col xs={24} md={10}>
-            <Text>当前项目</Text>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              value={selectedProjectId}
-              onChange={setSelectedProjectId}
-              placeholder="请选择项目"
-              style={{ width: '100%', marginTop: 6 }}
-              options={projects.map((item) => ({ value: item.id, label: item.name }))}
-            />
-          </Col>
-          <Col xs={24} md={10}>
-            <Text>授权范围</Text>
-            <Select
-              value={scope}
-              onChange={setScope}
-              style={{ width: '100%', marginTop: 6 }}
-              options={[
-                { value: 'project', label: '仅项目角色' },
-                { value: 'global', label: '全局角色（高级）' },
-              ]}
-            />
-          </Col>
-          <Col xs={24} md={4} style={{ paddingTop: 24 }}>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-              setEditingUser(null);
-              userForm.resetFields();
-              setUserModal(true);
-            }}>创建子用户</Button>
-          </Col>
-        </Row>
-        {!selectedProjectId && <Alert style={{ marginTop: 12 }} type="warning" showIcon message="请选择项目后再创建或分配项目角色" />}
-      </Card>
+    <PageShell
+      title="子用户权限"
+      description="管理项目成员、预置角色、全局角色与自定义细粒度权限。"
+      actions={<Button icon={<ReloadOutlined />} onClick={refresh}>刷新</Button>}
+    >
+      <FilterBar actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => {
+        setEditingUser(null);
+        userForm.resetFields();
+        setUserModal(true);
+      }}>创建子用户</Button>}>
+        <Space direction="vertical" size={4} style={{ minWidth: 260 }}>
+          <Text>当前项目</Text>
+          <Select
+            showSearch
+            optionFilterProp="label"
+            value={selectedProjectId}
+            onChange={setSelectedProjectId}
+            placeholder="请选择项目"
+            style={{ width: '100%' }}
+            options={projects.map((item) => ({ value: item.id, label: item.name }))}
+          />
+        </Space>
+        <Space direction="vertical" size={4} style={{ minWidth: 220 }}>
+          <Text>授权范围</Text>
+          <Select
+            value={scope}
+            onChange={setScope}
+            style={{ width: '100%' }}
+            options={[
+              { value: 'project', label: '仅项目角色' },
+              { value: 'global', label: '全局角色（高级）' },
+            ]}
+          />
+        </Space>
+      </FilterBar>
+      {!selectedProjectId && <Alert style={{ marginBottom: spacing.md }} type="warning" showIcon message="请选择项目后再创建或分配项目角色" />}
 
       <Tabs items={[
         {
@@ -562,7 +555,7 @@ function SubUserPermissions() {
           ))}
         </Form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

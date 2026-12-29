@@ -1,22 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button,
-  Card,
   Form,
   Input,
   Modal,
   Select,
   Space,
-  Table,
   Tag,
   Typography,
   message,
 } from 'antd';
 import { DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { ipGroupApi, projectApi } from '../api/api';
+import { DataTable, FilterBar, PageShell, SectionCard } from '../components';
 import { getErrorMessage } from '../utils/labels';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 function IPGroupList() {
   const [form] = Form.useForm();
@@ -127,27 +126,31 @@ function IPGroupList() {
   ];
 
   return (
-    <div>
-      <Title level={4}>IP 地址组</Title>
-      <Card style={{ marginBottom: 16 }}>
+    <PageShell
+      title="IP 地址组"
+      description="维护精确 IP、CIDR 和地址组，用于配置策略定向。"
+      actions={(
+        <Space>
+          <Button icon={<ReloadOutlined />} onClick={fetchGroups}>刷新</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+            setEditing(null);
+            form.setFieldsValue({ project_id: projectId, status: 'active', addresses: [{ cidr: '' }] });
+            setModalOpen(true);
+          }}>创建地址组</Button>
+        </Space>
+      )}
+    >
+      <FilterBar>
         <Form form={form} layout="inline">
           <Form.Item name="project_id" label="项目" rules={[{ required: true }]}>
-            <Select showSearch optionFilterProp="label" style={{ width: 260 }}
+            <Select showSearch optionFilterProp="label" style={{ width: 280 }}
               options={projects.map((item) => ({ value: item.id, label: item.name }))} />
           </Form.Item>
-          <Form.Item>
-            <Space>
-              <Button icon={<ReloadOutlined />} onClick={fetchGroups}>刷新</Button>
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => {
-                setEditing(null);
-                form.setFieldsValue({ project_id: projectId, status: 'active', addresses: [{ cidr: '' }] });
-                setModalOpen(true);
-              }}>创建地址组</Button>
-            </Space>
-          </Form.Item>
         </Form>
-      </Card>
-      <Table rowKey="id" loading={loading} dataSource={groups} columns={columns} pagination={false} />
+      </FilterBar>
+      <SectionCard>
+        <DataTable loading={loading} dataSource={groups} columns={columns} pagination={false} />
+      </SectionCard>
 
       <Modal title={editing ? '编辑 IP 地址组' : '创建 IP 地址组'} open={modalOpen} onCancel={() => setModalOpen(false)} onOk={() => form.submit()} width={720}>
         <Form form={form} layout="vertical" onFinish={handleSubmit}>
@@ -176,7 +179,7 @@ function IPGroupList() {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

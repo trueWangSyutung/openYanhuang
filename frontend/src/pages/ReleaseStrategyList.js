@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Table,
   Button,
   Space,
   Modal,
@@ -11,14 +10,13 @@ import {
   InputNumber,
   Switch,
   message,
-  Typography,
   Tag,
 } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { releaseStrategyApi, configGroupApi, ipGroupApi } from '../api/api';
+import { DataTable, PageShell, SectionCard } from '../components';
 import { ENV_COLORS, ENV_LABELS, getErrorMessage } from '../utils/labels';
 
-const { Title } = Typography;
 
 function ReleaseStrategyList() {
   const { projectId } = useParams();
@@ -183,32 +181,19 @@ function ReleaseStrategyList() {
   ];
 
   return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-        }}
-      >
-        <Title level={4}>放量策略管理</Title>
+    <PageShell
+      title="放量策略管理"
+      description="按设备、版本、地域和 IP 地址组控制配置灰度。"
+      actions={(
         <Space>
-          <Button onClick={() => navigate(`/projects/${projectId}`)}>
-            返回项目
-          </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-            创建策略
-          </Button>
+          <Button onClick={() => navigate(`/projects/${projectId}`)}>返回项目</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建策略</Button>
         </Space>
-      </div>
-
-      <Table
-        columns={columns}
-        dataSource={strategies}
-        loading={loading}
-        rowKey="id"
-      />
+      )}
+    >
+      <SectionCard>
+        <DataTable columns={columns} dataSource={strategies} loading={loading} />
+      </SectionCard>
 
       <Modal
         title={editingStrategy ? '编辑策略' : '创建策略'}
@@ -346,7 +331,7 @@ function ReleaseStrategyList() {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

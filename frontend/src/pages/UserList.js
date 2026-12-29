@@ -1,14 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Table,
   Button,
   Space,
   Modal,
   Form,
   Input,
   message,
-  Typography,
-  Tag,
 } from 'antd';
 import {
   PlusOutlined,
@@ -17,9 +14,9 @@ import {
   KeyOutlined,
 } from '@ant-design/icons';
 import { userApi } from '../api/api';
+import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
 import { USER_STATUS_LABELS, getErrorMessage } from '../utils/labels';
 
-const { Title } = Typography;
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
 function UserList() {
@@ -130,11 +127,7 @@ function UserList() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (text) => (
-        <Tag color={text === 'active' ? 'green' : 'red'}>
-          {USER_STATUS_LABELS[text] || text}
-        </Tag>
-      ),
+      render: (text) => <StatusTag value={text} label={USER_STATUS_LABELS[text] || text} />,
     },
     {
       title: '创建时间',
@@ -175,27 +168,14 @@ function UserList() {
   ];
 
   return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-        }}
-      >
-        <Title level={4}>用户管理</Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-          创建用户
-        </Button>
-      </div>
-
-      <Table
-        columns={columns}
-        dataSource={users}
-        loading={loading}
-        rowKey="id"
-      />
+    <PageShell
+      title="用户管理"
+      description="管理系统账号、状态和角色分配。"
+      actions={<Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建用户</Button>}
+    >
+      <SectionCard>
+        <DataTable columns={columns} dataSource={users} loading={loading} />
+      </SectionCard>
 
       <Modal
         title={editingUser ? '编辑用户' : '创建用户'}
@@ -264,7 +244,7 @@ function UserList() {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

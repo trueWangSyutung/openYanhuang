@@ -19,6 +19,7 @@ type Handler struct {
 	User             UserHandler
 	Auth             AuthHandler
 	Config           ConfigHandler
+	Dashboard        DashboardHandler
 	WebSocket        WebSocketHandler
 	App              AppHandler
 	AuditLog         AuditLogHandler
@@ -48,6 +49,7 @@ func New(svc *service.Service, hub *realtime.Hub) *Handler {
 	h.User = NewUserHandler(svc)
 	h.Auth = NewAuthHandler(svc)
 	h.Config = NewConfigHandler(svc)
+	h.Dashboard = NewDashboardHandler(svc)
 	h.WebSocket = NewWebSocketHandler(svc, hub)
 	h.App = NewAppHandler(svc)
 	h.AuditLog = NewAuditLogHandler(svc)

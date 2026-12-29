@@ -6,7 +6,6 @@ import {
   Modal,
   Input,
   message,
-  Typography,
   Tag,
   Tabs,
 } from 'antd';
@@ -15,12 +14,13 @@ import {
   CloseCircleOutlined,
   CommentOutlined,
   DiffOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 import { approvalApi } from '../api/api';
+import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
 import { useAuthStore } from '../stores/auth';
 import { hasPermission } from '../utils/permissions';
 import {
-  APPROVAL_STATUS_COLORS,
   APPROVAL_STATUS_LABELS,
   APPROVAL_TYPE_LABELS,
   ENV_COLORS,
@@ -30,7 +30,6 @@ import {
   getErrorMessage,
 } from '../utils/labels';
 
-const { Title } = Typography;
 
 function ApprovalList() {
   const [approvals, setApprovals] = useState([]);
@@ -157,11 +156,7 @@ function ApprovalList() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (text) => (
-        <Tag color={APPROVAL_STATUS_COLORS[text]}>
-          {APPROVAL_STATUS_LABELS[text] || text}
-        </Tag>
-      ),
+      render: (text) => <StatusTag value={text} label={APPROVAL_STATUS_LABELS[text] || text} />,
     },
     {
       title: '优先级',
@@ -242,17 +237,15 @@ function ApprovalList() {
   ];
 
   return (
-    <div>
-      <Title level={4}>审批中心</Title>
-
+    <PageShell
+      title="审批中心"
+      description="按流程节点审查字段级变更，并在通过或驳回前确认风险。"
+      actions={<Button icon={<ReloadOutlined />} onClick={fetchApprovals}>刷新</Button>}
+    >
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
-
-      <Table
-        columns={columns}
-        dataSource={approvals}
-        loading={loading}
-        rowKey="id"
-      />
+      <SectionCard>
+        <DataTable columns={columns} dataSource={approvals} loading={loading} />
+      </SectionCard>
 
       <Modal
         title="字段级变更审查"
@@ -307,7 +300,7 @@ function ApprovalList() {
           rows={4}
         />
       </Modal>
-    </div>
+    </PageShell>
   );
 }
 

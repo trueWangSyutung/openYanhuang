@@ -109,38 +109,40 @@ function Login() {
   };
 
   return (
-    <div
+    <main
       style={{
-        height: '100vh',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        minHeight: '100vh',
+        display: 'grid',
+        placeItems: 'center',
+        padding: 20,
+        background: 'radial-gradient(circle at 15% 15%, #1769AA22, transparent 30%), linear-gradient(135deg, #0B1220 0%, #153A5A 100%)',
       }}
     >
       <Card
         style={{
-          width: 400,
-          borderRadius: 8,
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+          width: 'min(430px, 100%)',
+          borderRadius: 12,
+          border: '1px solid #E4E7EC',
+          boxShadow: '0 20px 60px rgba(8, 24, 45, .22)',
         }}
       >
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <h1 style={{ fontSize: 28, marginBottom: 8 }}>炎黄</h1>
-          <p style={{ color: '#666' }}>开源云配置管理平台</p>
+        <div style={{ textAlign: 'center', marginBottom: 28 }}>
+          <img src="/logo.png" alt="YanHuang logo" style={{ width: 64, height: 64, objectFit: 'contain' }} />
+          <h1 style={{ fontSize: 28, margin: '12px 0 4px', color: '#1F2933' }}>炎黄 YanHuang</h1>
+          <p style={{ color: '#667085', margin: 0 }}>开源云配置、AB 实验与设备治理平台</p>
         </div>
         <Form onFinish={handleLogin} size="large">
           <Form.Item
             name="username"
             rules={[{ required: true, message: '请输入用户名' }]}
           >
-            <Input prefix={<UserOutlined />} placeholder="用户名" />
+            <Input prefix={<UserOutlined />} placeholder="用户名" aria-label="用户名" autoComplete="username" />
           </Form.Item>
           <Form.Item
             name="password"
             rules={[{ required: true, message: '请输入密码' }]}
           >
-            <Input.Password prefix={<LockOutlined />} placeholder="密码" />
+            <Input.Password prefix={<LockOutlined />} placeholder="密码" aria-label="密码" autoComplete="current-password" />
           </Form.Item>
           <Form.Item>
             <Button type="primary" htmlType="submit" loading={loading} block>
@@ -218,7 +220,7 @@ function Login() {
           maxLength={6}
         />
       </Modal>
-    </div>
+    </main>
   );
 }
 

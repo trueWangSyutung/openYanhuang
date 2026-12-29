@@ -31,6 +31,7 @@ import { useAuthStore } from '../stores/auth';
 import { authApi, twoFactorApi } from '../api/api';
 import { getErrorMessage } from '../utils/labels';
 import { hasPermission } from '../utils/permissions';
+import { colors } from '../theme/tokens';
 
 const { Header, Sider, Content } = Layout;
 
@@ -208,23 +209,23 @@ function MainLayout() {
   ];
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Sider trigger={null} collapsible collapsed={collapsed}>
+    <Layout style={{ minHeight: '100vh', background: colors.pageBackground }}>
+      <Sider trigger={null} collapsible collapsed={collapsed} width={232} style={{ boxShadow: '1px 0 0 rgba(255,255,255,.06)' }}>
         <div
           style={{
-            height: 48,
-            margin: 12,
+            height: 64,
+            padding: '0 18px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
+            gap: 10,
             color: 'white',
-            fontWeight: 'bold',
-            fontSize: collapsed ? 14 : 17,
+            fontWeight: 700,
+            fontSize: collapsed ? 15 : 18,
+            borderBottom: '1px solid rgba(255,255,255,.08)',
           }}
         >
-          <img src="/logo.png" alt="YanHuang logo" style={{ width: 30, height: 30, objectFit: 'contain' }} />
-          {collapsed ? '炎' : '炎黄 YanHuang'}
+          <img src="/logo.png" alt="YanHuang logo" style={{ width: 32, height: 32, objectFit: 'contain' }} />
+          {!collapsed && <span>炎黄 YanHuang</span>}
         </div>
         <Menu
           theme="dark"
@@ -232,44 +233,42 @@ function MainLayout() {
           selectedKeys={[selectedMenuKey(location.pathname)]}
           items={visibleMenuItems}
           onClick={handleMenuClick}
+          style={{ borderInlineEnd: 'none', paddingTop: 8 }}
         />
       </Sider>
-      <Layout>
+      <Layout style={{ background: colors.pageBackground }}>
         <Header
           style={{
-            padding: '0 24px',
-            background: 'white',
+            position: 'sticky',
+            top: 0,
+            zIndex: 20,
+            padding: '0 20px',
+            background: 'rgba(255,255,255,.94)',
+            backdropFilter: 'blur(10px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            borderBottom: `1px solid ${colors.border}`,
           }}
         >
-          <Button
-            type="text"
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed(!collapsed)}
-            style={{
-              fontSize: 16,
-              width: 64,
-              height: 64,
-            }}
-          />
+          <Space>
+            <Button
+              type="text"
+              aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
+              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => setCollapsed(!collapsed)}
+              style={{ fontSize: 16, width: 44, height: 44 }}
+            />
+            <Typography.Text type="secondary">云配置 · AB 实验 · 设备治理 · 数据合规</Typography.Text>
+          </Space>
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Space style={{ cursor: 'pointer' }}>
-              <Avatar icon={<UserOutlined />} />
+              <Avatar style={{ backgroundColor: colors.brand }} icon={<UserOutlined />} />
               <span>{user?.username || '用户'}</span>
             </Space>
           </Dropdown>
         </Header>
-        <Content
-          style={{
-            margin: 24,
-            padding: 24,
-            background: 'white',
-            borderRadius: 8,
-            minHeight: 280,
-          }}
-        >
+        <Content style={{ margin: 20, padding: 0, minHeight: 280 }}>
           <Outlet />
         </Content>
       </Layout>

@@ -22,6 +22,7 @@ import IPGroupList from './pages/IPGroupList';
 import PlatformSettings from './pages/PlatformSettings';
 import ExperimentMetricsDashboard from './pages/ExperimentMetricsDashboard';
 import NotFound from './pages/NotFound';
+import { antdTheme } from './theme/tokens';
 import { useAuthStore } from './stores/auth';
 
 function PrivateRoute({ children }) {
@@ -31,7 +32,7 @@ function PrivateRoute({ children }) {
 
 function App() {
   return (
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider locale={zhCN} theme={antdTheme}>
       <Router>
         <Routes>
           <Route path="/login" element={<Login />} />
