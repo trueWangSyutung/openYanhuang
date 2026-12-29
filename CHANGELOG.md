@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-29
 
 ### Added
 - 设备厂商、品牌、型号、操作系统、系统版本、ROM 版本和应用版本维度统计

@@ -1,0 +1,9 @@
+{
+  "name": "yanhuang-docs-builder",
+  "private": true,
+  "version": "0.3.0",
+  "type": "commonjs",
+  "dependencies": {
+    "marked": "^17.0.3"
+  }
+}

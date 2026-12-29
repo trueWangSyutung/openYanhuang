@@ -45,6 +45,7 @@ docker-compose.override.yml
 node_modules/
 frontend/build/
 frontend/.env.local
+scripts/node_modules/
 
 # Logs
 *.log

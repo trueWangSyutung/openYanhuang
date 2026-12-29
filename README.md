@@ -15,7 +15,8 @@
 <div align="center">
 
 [![CI](https://github.com/trueWangSyutung/openYanhuang/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/trueWangSyutung/openYanhuang/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/trueWangSyutung/openYanhuang?label=release&color=blue)](https://github.com/trueWangSyutung/openYanhuang/releases/tag/v0.2.0)
+[![Release](https://img.shields.io/github/v/release/trueWangSyutung/openYanhuang?label=release&color=blue)](https://github.com/trueWangSyutung/openYanhuang/releases/tag/v0.3.0)
+[![Docs](https://img.shields.io/badge/docs-GitHub_Pages-1769AA)](https://truewangsyutung.github.io/openYanhuang/)
 [![Go](https://img.shields.io/badge/Go-1.22-00ADD8?logo=go)](https://go.dev/)
 [![React](https://img.shields.io/badge/React-18-149eca)](https://react.dev/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
