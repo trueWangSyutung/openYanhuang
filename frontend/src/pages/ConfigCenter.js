@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Button, Col, Row, Space, Typography, message } from 'antd';
+import { Button, Col, Input, Modal, Row, Space, Typography, message } from 'antd';
 import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
 import ConfigItemList from './ConfigItemList';
-import { configGroupApi } from '../api/api';
+import { aiApi, configGroupApi, configItemApi } from '../api/api';
 import { getErrorMessage } from '../utils/labels';
 import { spacing } from '../theme/tokens';
 
@@ -15,6 +15,11 @@ function ConfigCenter({ projectId: fixedProjectId, embedded = false }) {
   const [groups, setGroups] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [proposalOpen, setProposalOpen] = useState(false);
+  const [proposalInstruction, setProposalInstruction] = useState('');
+  const [proposal, setProposal] = useState(null);
+  const [proposalLoading, setProposalLoading] = useState(false);
+  const [proposalSaving, setProposalSaving] = useState(false);
 
   const fetchGroups = useCallback(async () => {
     if (!projectId) return;
@@ -34,6 +39,58 @@ function ConfigCenter({ projectId: fixedProjectId, embedded = false }) {
   useEffect(() => {
     fetchGroups();
   }, [fetchGroups]);
+
+  const generateProposal = async () => {
+    if (!selectedGroup) {
+      message.warning('请先选择配置组合');
+      return;
+    }
+    if (!proposalInstruction.trim()) {
+      message.warning('请输入配置需求');
+      return;
+    }
+    setProposalLoading(true);
+    setProposal(null);
+    try {
+      const res = await aiApi.configProposal({
+        project_id: projectId,
+        group_id: selectedGroup.id,
+        environment: 'production',
+        instruction: proposalInstruction.trim(),
+      });
+      setProposal(res.data);
+    } catch (error) {
+      message.error(getErrorMessage(error, '生成配置提案失败'));
+    } finally {
+      setProposalLoading(false);
+    }
+  };
+
+  const saveProposalAsDraft = async () => {
+    if (!proposal || !selectedGroup) return;
+    setProposalSaving(true);
+    try {
+      await configItemApi.create(selectedGroup.id, {
+        key: proposal.key,
+        value_type: proposal.value_type,
+        default_value: proposal.default_value,
+        description: proposal.description,
+      });
+      message.success('已创建配置项草稿，请到配置项列表继续编辑/审批');
+      setProposalOpen(false);
+      setProposal(null);
+    } catch (error) {
+      message.error(getErrorMessage(error, '创建配置项草稿失败'));
+    } finally {
+      setProposalSaving(false);
+    }
+  };
+
+  const openProposal = () => {
+    setProposalOpen(true);
+    setProposal(null);
+    setProposalInstruction('');
+  };
 
   const columns = [
     {
@@ -71,12 +128,43 @@ function ConfigCenter({ projectId: fixedProjectId, embedded = false }) {
         <SectionCard
           title={selectedGroup ? `${selectedGroup.name} · 配置项` : '配置项'}
           description={selectedGroup?.description || '选择配置组合后在此区域维护键值、发布和版本。'}
+          extra={<Button onClick={openProposal} disabled={!selectedGroup}>AI 配置提案</Button>}
         >
           {selectedGroup ? (
             <ConfigItemList groupId={selectedGroup.id} embedded />
           ) : <Space><Text type="secondary">暂无配置组合</Text></Space>}
         </SectionCard>
       </Col>
+
+      <Modal
+        title="AI 配置提案"
+        open={proposalOpen}
+        onCancel={() => setProposalOpen(false)}
+        footer={proposal ? [
+          <Button key="cancel" onClick={() => setProposalOpen(false)}>取消</Button>,
+          <Button key="save" type="primary" loading={proposalSaving} onClick={saveProposalAsDraft}>创建草稿（仍需审批）</Button>,
+        ] : null}
+      >
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Input.TextArea
+            rows={4}
+            value={proposalInstruction}
+            onChange={(e) => setProposalInstruction(e.target.value)}
+            placeholder="例如：新增一个首页促销开关，默认关闭，布尔类型"
+          />
+          <Button type="primary" loading={proposalLoading} onClick={generateProposal}>生成提案</Button>
+          {proposal && (
+            <div style={{ background: '#F8FAFC', border: '1px solid #E4E7EC', borderRadius: 8, padding: 12 }}>
+              <div><b>动作：</b>{proposal.action}</div>
+              <div><b>Key：</b>{proposal.key}</div>
+              <div><b>类型：</b>{proposal.value_type}</div>
+              <div><b>默认值：</b>{proposal.default_value}</div>
+              <div><b>描述：</b>{proposal.description}</div>
+              <div style={{ marginTop: 8 }}><b>理由：</b>{proposal.rationale}</div>
+            </div>
+          )}
+        </Space>
+      </Modal>
     </Row>
   );
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
+  Alert,
   Table,
   Button,
   Space,
@@ -16,8 +17,8 @@ import {
   DiffOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
-import { approvalApi } from '../api/api';
-import { DataTable, PageShell, SectionCard, StatusTag } from '../components';
+import { aiApi, approvalApi } from '../api/api';
+import { AIMarkdown, DataTable, PageShell, SectionCard, StatusTag } from '../components';
 import { useAuthStore } from '../stores/auth';
 import { hasPermission } from '../utils/permissions';
 import {
@@ -46,6 +47,10 @@ function ApprovalList({ projectId: fixedProjectId, embedded = false }) {
   const [diffModalVisible, setDiffModalVisible] = useState(false);
   const [diffItems, setDiffItems] = useState([]);
   const [diffLoading, setDiffLoading] = useState(false);
+  const [diffTicketId, setDiffTicketId] = useState(null);
+  const [aiSummary, setAiSummary] = useState(null);
+  const [aiSummaryLoading, setAiSummaryLoading] = useState(false);
+  const [aiSummaryError, setAiSummaryError] = useState('');
   const { user } = useAuthStore();
   const canApprove = hasPermission(user, 'approval', 'approve');
   const canReject = hasPermission(user, 'approval', 'reject');
@@ -129,6 +134,9 @@ function ApprovalList({ projectId: fixedProjectId, embedded = false }) {
     setDiffModalVisible(true);
     setDiffLoading(true);
     setDiffItems([]);
+    setDiffTicketId(record.id);
+    setAiSummary(null);
+    setAiSummaryError('');
     try {
       const res = await approvalApi.fieldDiff(record.id);
       setDiffItems(res.data.items || []);
@@ -136,6 +144,20 @@ function ApprovalList({ projectId: fixedProjectId, embedded = false }) {
       message.error(getErrorMessage(error, '获取字段差异失败'));
     } finally {
       setDiffLoading(false);
+    }
+  };
+
+  const generateApprovalSummary = async () => {
+    if (!diffTicketId) return;
+    setAiSummaryLoading(true);
+    setAiSummaryError('');
+    try {
+      const res = await aiApi.approvalSummary(diffTicketId);
+      setAiSummary(res.data);
+    } catch (error) {
+      setAiSummaryError(error?.response?.data?.error || error.message || 'AI 摘要不可用');
+    } finally {
+      setAiSummaryLoading(false);
     }
   };
 
@@ -254,6 +276,18 @@ function ApprovalList({ projectId: fixedProjectId, embedded = false }) {
         footer={<Button onClick={() => setDiffModalVisible(false)}>关闭</Button>}
         width={900}
       >
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Button type="primary" loading={aiSummaryLoading} onClick={generateApprovalSummary}>生成 AI 变更摘要</Button>
+          {aiSummaryError && (
+            <Alert type="warning" showIcon message="AI 摘要暂不可用" description={`${aiSummaryError}。字段级 diff 仍可正常审查。`} />
+          )}
+          {aiSummary && (
+            <>
+              {aiSummary.fallback && <Alert type="info" showIcon message="AI Provider 不可用，已降级为本地规则摘要" />}
+              <AIMarkdown content={aiSummary.markdown} />
+            </>
+          )}
+        </Space>
         <Table
           rowKey="field"
           loading={diffLoading}

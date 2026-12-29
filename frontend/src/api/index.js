@@ -10,4 +10,5 @@ export * from './device';
 export * from './environment';
 export * from './ip';
 export * from './analytics';
+export * from './ai';
 export * from './stats';

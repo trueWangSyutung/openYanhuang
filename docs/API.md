@@ -33,6 +33,7 @@
 23. [设备标识重置与匿名化](#23-设备标识重置与匿名化)
 24. [审批模板市场与字段级变更审查](#24-审批模板市场与字段级变更审查)
 25. [运营工作台](#25-运营工作台)
+26. [AI 助手、模型与成本配额](#26-ai-助手模型与成本配额)
 
 ---
 
@@ -2493,3 +2494,83 @@ GET /api/v1/dashboard/activity?limit=20
 ```
 
 返回当前用户待审批事项和最近平台审计动态。
+
+---
+
+## 26. AI 助手、模型与成本配额
+
+AI 默认关闭。启用后所有调用写入 `ai_usage_logs`，用于成本统计和审计。
+
+### 26.1 状态
+
+```http
+GET /api/v1/ai/status
+```
+
+### 26.2 模型配置
+
+```http
+GET    /api/v1/ai-models
+POST   /api/v1/ai-models
+PUT    /api/v1/ai-models/{id}
+DELETE /api/v1/ai-models/{id}
+POST   /api/v1/ai-models/{id}/test
+```
+
+API Key 加密存储且只写不读；测试接口发送固定探活请求。
+
+### 26.3 两段式 NL2SQL
+
+```http
+POST /api/v1/ai/nl2sql/generate
+{
+  "project_id": "uuid",
+  "environment": "production",
+  "question": "最近7天小米机型支付失败事件按系统版本分布"
+}
+```
+
+返回 SQL 提案、解释、clarify 或 blocked 原因，不执行查询。
+
+```http
+POST /api/v1/ai/nl2sql/execute
+{
+  "project_id": "uuid",
+  "environment": "production",
+  "question": "...",
+  "sql": "SELECT ... WHERE project_id = {project_id} ... LIMIT 100",
+  "explanation": "..."
+}
+```
+
+服务端替换 `{project_id}` 为当前项目 UUID，并再次执行占位符、只读、表白名单、时间范围、LIMIT 和反注入校验。
+
+### 26.4 S2/S3/S4
+
+```http
+POST /api/v1/ai/experiments/{experiment_id}/insight
+POST /api/v1/ai/approvals/{ticket_id}/summary
+POST /api/v1/ai/config/proposal
+```
+
+返回 Markdown 或 JSON 提案；前端 Markdown 必须经 DOMPurify 清洗后渲染。Provider 不可用时实验解读和审批摘要返回本地规则降级内容。
+
+### 26.5 成本与配额
+
+```http
+GET /api/v1/ai/usage?days=30&project_id=uuid
+GET /api/v1/ai/quotas
+PUT /api/v1/ai/quotas
+```
+
+配额作用域为 `global` 或 `project`，支持每日/每月 Token 上限。未配置时使用环境变量默认预算。
+
+### 26.6 Golden Set 与巡检
+
+```http
+POST /api/v1/ai/golden-eval
+GET  /api/v1/ai/inspection/alerts
+POST /api/v1/ai/inspection/run
+```
+
+Golden set 包含 24 条自然语言→期望 SQL，用于回归校验。巡检按项目指纹去重，静默窗口内不重复通知。

@@ -17,6 +17,8 @@ import SubUserPermissions from './pages/SubUserPermissions';
 import AppList from './pages/AppList';
 import DeviceList from './pages/DeviceList';
 import AnalyticsPage from './pages/AnalyticsPage';
+import AIManagement from './pages/AIManagement';
+import AIUsage from './pages/AIUsage';
 import EnvironmentList from './pages/EnvironmentList';
 import IPGroupList from './pages/IPGroupList';
 import PlatformSettings from './pages/PlatformSettings';
@@ -54,6 +56,8 @@ function App() {
             <Route path="projects/:projectId/apps" element={<AppList />} />
             <Route path="devices" element={<DeviceList />} />
             <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="ai-management" element={<AIManagement />} />
+            <Route path="ai-usage" element={<AIUsage />} />
             <Route path="environments" element={<EnvironmentList />} />
             <Route path="ip-groups" element={<IPGroupList />} />
             <Route path="platform-settings" element={<PlatformSettings />} />

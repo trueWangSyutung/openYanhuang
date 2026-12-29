@@ -42,6 +42,7 @@
 | 多租户安全 | JWT、TOTP 2FA、RBAC、项目级角色、跨项目归属校验、App Key 验证、审计日志 |
 | 实时推送 | WebSocket 配置变更订阅、Redis Pub/Sub 多副本广播、连接权限与 Origin 校验 |
 | 云原生运维 | Docker Compose、Nginx、宝塔、Kubernetes 前后端清单、Prometheus、OpenTelemetry |
+| AI 助手 | 两段式 NL2SQL、实验解读、审批摘要、配置提案、异常巡检、Golden Set、项目/全局 Token 配额与独立消耗统计页 |
 
 ## 快速开始
 
@@ -412,6 +413,16 @@ val snapshot = client.fetchGroupConfig("homepage_recommend")
 | `YANHUANG_TELEMETRY_EVENT_RETENTION_DAYS` | 事件保留天数，默认 90 |
 | `YANHUANG_OBSERVABILITY_PROMETHEUS_ENABLED` | 是否暴露 Prometheus 端点 |
 | `YANHUANG_OBSERVABILITY_OTEL_ENDPOINT` | OTLP Trace endpoint |
+| `YANHUANG_AI_ENABLED` | 是否启用 AI 能力，默认 false |
+| `YANHUANG_AI_BASE_URL` / `YANHUANG_AI_MODEL` | Provider 地址与模型 |
+| `YANHUANG_AI_API_KEY` | 模型密钥；优先在管理端模型配置中加密保存 |
+| `YANHUANG_AI_GLOBAL_DAILY_TOKEN_BUDGET` | 全局每日 Token 预算 |
+| `YANHUANG_AI_PROJECT_DAILY_TOKEN_BUDGET` | 项目每日 Token 预算 |
+| `YANHUANG_AI_PROJECT_MONTHLY_TOKEN_BUDGET` | 项目每月 Token 预算 |
+| `YANHUANG_AI_RATE_LIMIT_PER_HOUR` | 单用户每小时 AI 调用上限 |
+| `YANHUANG_AI_SCHEMA_CACHE_TTL` | NL2SQL Schema 缓存秒数 |
+| `YANHUANG_AI_INSPECTION_THRESHOLD` | 巡检事件量偏离阈值（百分比） |
+| `YANHUANG_AI_INSPECTION_SILENCE_MINUTES` | 巡检告警静默窗口 |
 
 完整列表见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#核心环境变量)。
 

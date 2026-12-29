@@ -98,6 +98,7 @@ func tokenizeAnalyticsSQL(raw string) ([]analyticsToken, error) {
 			quote := char
 			start := i
 			i++
+			closed := false
 			for i < len(raw) {
 				if raw[i] == quote {
 					if i+1 < len(raw) && raw[i+1] == quote {
@@ -105,11 +106,12 @@ func tokenizeAnalyticsSQL(raw string) ([]analyticsToken, error) {
 						continue
 					}
 					i++
+					closed = true
 					break
 				}
 				i++
 			}
-			if i >= len(raw) || raw[i-1] != quote {
+			if !closed {
 				return nil, fmt.Errorf("%w: SQL contains an unterminated quoted value", ErrInvalidParam)
 			}
 			value := raw[start:i]

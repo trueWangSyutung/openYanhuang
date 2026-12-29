@@ -20,6 +20,7 @@ var resourceTypeBySegment = map[string]string{
 	"approvals":          "approval",
 	"users":              "user",
 	"apps":               "app",
+	"ai-models":          "ai_model",
 }
 
 // AuditLog 记录已认证用户成功的写操作；需放在 AuthMiddleware 之后。

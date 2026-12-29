@@ -18,6 +18,12 @@ All notable changes to this project will be documented in this file.
 - Kotlin Multiplatform SDK：Android/iOS 共享客户端、Ktor HTTP/WebSocket、协程接口与平台时间实现
 - GitHub Pages AI 用户技能文档和 `scripts/install-project-skills.sh`
 - `deploy/binary/provision-analytics.sh`：幂等创建只读分析角色，并按业务角色设置分区默认权限
+- AI 助手：OpenAI 兼容 Provider、模型加密配置、独立 AI 管理与消耗统计页面
+- 项目/全局 Token 配额、Schema 裁剪缓存、用户限流与并发闸
+- 两段式 NL2SQL（生成→人工确认执行）、占位符项目隔离、时间范围与 LIMIT 校验
+- 24 条 NL2SQL Golden Set 与回归评测
+- 实验 AI 解读、审批 AI 摘要、配置 AI 提案、巡检去重/静默/通知
+- AI Markdown 统一 DOMPurify 清洗渲染与 Provider 失败降级路径
 - React 管理端数据分析页面、跨环境同步差异页面、设备隐私操作、审批模板安装和字段差异弹窗
 - 大厂 CRM 风格界面改造：统一设计 Token、PageShell、MetricCard、SectionCard、FilterBar、StatusTag、DataTable
 - 运营工作台、项目 360、设备 360 Drawer、实验决策看板、审批字段差异和响应式登录页

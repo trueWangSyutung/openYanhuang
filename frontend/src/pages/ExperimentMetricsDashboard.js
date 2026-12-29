@@ -19,8 +19,8 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { DataTable, MetricCard, PageShell, SectionCard, StatusTag } from '../components';
-import { experimentMetricApi } from '../api/api';
+import { AIMarkdown, DataTable, MetricCard, PageShell, SectionCard, StatusTag } from '../components';
+import { aiApi, experimentMetricApi } from '../api/api';
 import { getErrorMessage } from '../utils/labels';
 import { spacing } from '../theme/tokens';
 
@@ -32,6 +32,9 @@ function ExperimentMetricsDashboard({ experimentId: fixedExperimentId, embedded 
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(false);
   const [range, setRange] = useState([dayjs().subtract(7, 'day'), dayjs()]);
+  const [insight, setInsight] = useState(null);
+  const [insightLoading, setInsightLoading] = useState(false);
+  const [insightError, setInsightError] = useState('');
 
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
@@ -52,6 +55,19 @@ function ExperimentMetricsDashboard({ experimentId: fixedExperimentId, embedded 
   useEffect(() => {
     fetchDashboard();
   }, [fetchDashboard]);
+
+  const generateInsight = async () => {
+    setInsightLoading(true);
+    setInsightError('');
+    try {
+      const res = await aiApi.experimentInsight(id);
+      setInsight(res.data);
+    } catch (error) {
+      setInsightError(error?.response?.data?.error || error.message || 'AI 解读不可用');
+    } finally {
+      setInsightLoading(false);
+    }
+  };
 
   const primary = dashboard?.metrics?.find((item) => item.primary) || dashboard?.metrics?.[0];
   const totalSamples = (primary?.variants || []).reduce((sum, item) => sum + (item.count || 0), 0);
@@ -162,6 +178,27 @@ function ExperimentMetricsDashboard({ experimentId: fixedExperimentId, embedded 
           </Col>
         ))}
       </Row>
+
+      <SectionCard
+        title="AI 解读"
+        style={{ marginTop: spacing.md }}
+        extra={<Button icon={<ExperimentOutlined />} loading={insightLoading} onClick={generateInsight}>生成 AI 解读</Button>}
+      >
+        {insightError && (
+          <Alert type="warning" showIcon message="AI 解读暂不可用" description={`${insightError}。统计数据和推荐结论仍可正常使用。`} />
+        )}
+        {insight && (
+          <>
+            {insight.fallback && (
+              <Alert style={{ marginBottom: 12 }} type="info" showIcon message="AI Provider 不可用，已降级为本地规则解读" />
+            )}
+            <AIMarkdown content={insight.markdown} />
+          </>
+        )}
+        {!insight && !insightError && (
+          <Text type="secondary">点击“生成 AI 解读”对显著性、置信区间、校正 p 值和贝叶斯胜出概率生成通俗解释。输出会在 DOMPurify 清洗后渲染。</Text>
+        )}
+      </SectionCard>
     </>
   );
 

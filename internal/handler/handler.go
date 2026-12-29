@@ -32,6 +32,7 @@ type Handler struct {
 	ExperimentMetric ExperimentMetricHandler
 	Role             RoleHandler
 	Analytics        AnalyticsHandler
+	AI               AIHandler
 }
 
 // New 创建处理器实例
@@ -62,6 +63,7 @@ func New(svc *service.Service, hub *realtime.Hub) *Handler {
 	h.ExperimentMetric = NewExperimentMetricHandler(h)
 	h.Role = NewRoleHandler(svc)
 	h.Analytics = NewAnalyticsHandler(svc)
+	h.AI = NewAIHandler(h)
 
 	return h
 }

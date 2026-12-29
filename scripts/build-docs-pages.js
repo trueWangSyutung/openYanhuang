@@ -100,6 +100,7 @@ function pageLabel(page) {
     'features/experiments': 'AB 实验',
     'features/devices': '设备与埋点',
     'features/analytics': '数据分析',
+    'features/ai': 'AI 助手与成本治理',
     'features/security': '安全与合规',
     'sdk/overview': 'SDK 总览',
     'sdk/interfaces': 'SDK 接口',

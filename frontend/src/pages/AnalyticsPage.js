@@ -14,9 +14,11 @@ import {
   message,
 } from 'antd';
 import dayjs from 'dayjs';
-import { DownloadOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { analyticsApi, projectApi } from '../api/api';
+import { DownloadOutlined, ReloadOutlined, SearchOutlined, RobotOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { aiApi, analyticsApi, projectApi } from '../api/api';
 import { FilterBar, PageShell, SectionCard } from '../components';
+import { useAuthStore } from '../stores/auth';
+import { hasPermission } from '../utils/permissions';
 
 const { TextArea } = Input;
 
@@ -59,6 +61,13 @@ function AnalyticsPage({ projectId: fixedProjectId, embedded = false }) {
   const [limit, setLimit] = useState(100);
   const [queryResult, setQueryResult] = useState(null);
   const [queryLoading, setQueryLoading] = useState(false);
+  const { user } = useAuthStore();
+  const [aiStatus, setAiStatus] = useState({ enabled: false });
+  const [aiQuestion, setAiQuestion] = useState('');
+  const [aiProposal, setAiProposal] = useState(null);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiExecuting, setAiExecuting] = useState(false);
+  const [aiFallback, setAiFallback] = useState('');
 
   const [exportForm] = Form.useForm();
   const [funnelForm] = Form.useForm();
@@ -79,6 +88,71 @@ function AnalyticsPage({ projectId: fixedProjectId, embedded = false }) {
       })
       .catch((error) => message.error(error?.response?.data?.error || '获取项目失败'));
   }, [fixedProjectId]);
+
+  useEffect(() => {
+    if (!hasPermission(user, 'ai', 'use')) return;
+    aiApi.status()
+      .then((res) => setAiStatus(res.data || { enabled: false }))
+      .catch(() => setAiStatus({ enabled: false }));
+  }, [user]);
+
+  const generateAI = useCallback(async () => {
+    if (!projectId) {
+      message.warning('请先选择项目');
+      return;
+    }
+    if (!aiQuestion.trim()) {
+      message.warning('请输入要用自然语言描述的问题');
+      return;
+    }
+    setAiGenerating(true);
+    setAiFallback('');
+    setAiProposal(null);
+    try {
+      const res = await aiApi.generateNL2SQL({
+        project_id: projectId,
+        environment,
+        question: aiQuestion.trim(),
+      });
+      setAiProposal(res.data);
+      if (res.data.sql) setSql(res.data.sql);
+      if (res.data.clarify) message.info(res.data.clarify);
+    } catch (error) {
+      const detail = error?.response?.data?.error || error.message || 'AI 服务不可用';
+      setAiFallback(detail);
+      message.warning(`AI 生成失败，已回退到手动 SQL：${detail}`);
+    } finally {
+      setAiGenerating(false);
+    }
+  }, [aiQuestion, environment, projectId]);
+
+  const executeAI = useCallback(async () => {
+    if (!aiProposal?.sql) return;
+    setAiExecuting(true);
+    try {
+      const res = await aiApi.executeNL2SQL({
+        project_id: projectId,
+        environment,
+        question: aiQuestion.trim(),
+        sql: aiProposal.sql,
+        explanation: aiProposal.explanation,
+      });
+      if (res.data.blocked) {
+        setAiProposal((prev) => ({ ...prev, blocked: true, blockReason: res.data.block_reason }));
+        message.error(`SQL 被安全守卫拦截：${res.data.block_reason}`);
+        return;
+      }
+      setSql(res.data.sql);
+      setQueryResult(res.data.result);
+      message.success('SQL 已执行');
+    } catch (error) {
+      const detail = error?.response?.data?.error || '执行失败';
+      setAiFallback(detail);
+      message.error(`AI 执行失败，可继续手动编辑 SQL：${detail}`);
+    } finally {
+      setAiExecuting(false);
+    }
+  }, [aiProposal, aiQuestion, environment, projectId]);
 
   const runSql = useCallback(async () => {
     setQueryLoading(true);
@@ -240,6 +314,50 @@ function AnalyticsPage({ projectId: fixedProjectId, embedded = false }) {
             children: (
               <SectionCard>
                 <Space direction="vertical" style={{ width: '100%' }}>
+                  {aiStatus.enabled && hasPermission(user, 'ai', 'use') && (
+                    <div style={{ border: '1px solid #E4E7EC', borderRadius: 8, padding: 12, background: '#F8FAFC' }}>
+                      <Space wrap style={{ width: '100%' }}>
+                        <Input
+                          style={{ width: 'min(620px, 80vw)' }}
+                          prefix={<RobotOutlined />}
+                          placeholder="用自然语言描述取数问题，例如：最近7天小米机型支付失败事件按系统版本分布"
+                          value={aiQuestion}
+                          onChange={(e) => setAiQuestion(e.target.value)}
+                          onPressEnter={generateAI}
+                        />
+                        <Button type="primary" loading={aiGenerating} onClick={generateAI} disabled={!projectId}>
+                          生成 SQL
+                        </Button>
+                      </Space>
+                      {aiFallback && (
+                        <Alert style={{ marginTop: 12 }} type="warning" showIcon
+                          message="AI 暂不可用，已回退到手动 SQL"
+                          description={`${aiFallback}。你仍可在下方编辑并执行 SQL。`}
+                        />
+                      )}
+                      {aiProposal?.clarify && (
+                        <Alert style={{ marginTop: 12 }} type="info" showIcon message="需要补充信息" description={aiProposal.clarify} />
+                      )}
+                      {aiProposal?.blocked && (
+                        <Alert style={{ marginTop: 12 }} type="error" showIcon
+                          message="AI 生成的 SQL 未通过安全校验"
+                          description={`${aiProposal.blockReason}。请手动修改 SQL 或换一种问法。`}
+                        />
+                      )}
+                      {aiProposal?.sql && !aiProposal.blocked && (
+                        <div style={{ marginTop: 12 }}>
+                          <Alert type="success" showIcon
+                            message="已生成 SQL，请先确认再执行"
+                            description={aiProposal.explanation || '确认无误后点击“确认执行”，也可在下方手动修改。'}
+                          />
+                          <Button style={{ marginTop: 10 }} type="primary" icon={<CheckCircleOutlined />}
+                            loading={aiExecuting} onClick={executeAI} disabled={!projectId}>
+                            确认执行
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <TextArea rows={8} value={sql} onChange={(e) => setSql(e.target.value)} />
                   <Space>
                     <InputNumber min={1} max={5000} value={limit} onChange={setLimit} addonBefore="行数" />

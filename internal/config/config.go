@@ -20,6 +20,7 @@ type Config struct {
 	Notification  NotificationConfig
 	Analytics     AnalyticsConfig
 	Audit         AuditConfig
+	AI            AIConfig
 }
 
 type ServerConfig struct {
@@ -86,6 +87,30 @@ type AuditConfig struct {
 	MaxExportRows int `mapstructure:"max_export_rows"`
 }
 
+type AIConfig struct {
+	Enabled                   bool    `mapstructure:"enabled"`
+	Provider                  string  `mapstructure:"provider"`
+	BaseURL                   string  `mapstructure:"base_url"`
+	APIKey                    string  `mapstructure:"api_key"`
+	Model                     string  `mapstructure:"model"`
+	Temperature               float64 `mapstructure:"temperature"`
+	MaxTokens                 int     `mapstructure:"max_tokens"`
+	TimeoutSeconds            int     `mapstructure:"timeout_seconds"`
+	RateLimitPerHour          int     `mapstructure:"rate_limit_per_hour"`
+	GlobalConcurrency         int     `mapstructure:"global_concurrency"`
+	GlobalDailyTokenBudget    int64   `mapstructure:"global_daily_token_budget"`
+	ProjectDailyTokenBudget   int64   `mapstructure:"project_daily_token_budget"`
+	ProjectMonthlyTokenBudget int64   `mapstructure:"project_monthly_token_budget"`
+	SchemaCacheTTL            int     `mapstructure:"schema_cache_ttl"`
+	NL2SQLEnabled             bool    `mapstructure:"nl2sql_enabled"`
+	InsightEnabled            bool    `mapstructure:"insight_enabled"`
+	ProposalEnabled           bool    `mapstructure:"proposal_enabled"`
+	InspectionEnabled         bool    `mapstructure:"inspection_enabled"`
+	InspectionIntervalMinutes int     `mapstructure:"inspection_interval_minutes"`
+	InspectionSilenceMinutes  int     `mapstructure:"inspection_silence_minutes"`
+	InspectionThreshold       float64 `mapstructure:"inspection_threshold"`
+}
+
 type NotificationConfig struct {
 	TimeoutCheckSeconds int `mapstructure:"timeout_check_seconds"`
 }
@@ -135,6 +160,27 @@ func Load() (*Config, error) {
 		"analytics.cache_ttl",
 		"audit.retention_days",
 		"audit.max_export_rows",
+		"ai.enabled",
+		"ai.provider",
+		"ai.base_url",
+		"ai.api_key",
+		"ai.model",
+		"ai.temperature",
+		"ai.max_tokens",
+		"ai.timeout_seconds",
+		"ai.rate_limit_per_hour",
+		"ai.global_concurrency",
+		"ai.global_daily_token_budget",
+		"ai.project_daily_token_budget",
+		"ai.project_monthly_token_budget",
+		"ai.schema_cache_ttl",
+		"ai.nl2sql_enabled",
+		"ai.insight_enabled",
+		"ai.proposal_enabled",
+		"ai.inspection_enabled",
+		"ai.inspection_interval_minutes",
+		"ai.inspection_silence_minutes",
+		"ai.inspection_threshold",
 	} {
 		_ = viper.BindEnv(key)
 	}
@@ -166,6 +212,26 @@ func Load() (*Config, error) {
 
 	viper.SetDefault("audit.retention_days", 180)
 	viper.SetDefault("audit.max_export_rows", 10000)
+	viper.SetDefault("ai.enabled", false)
+	viper.SetDefault("ai.provider", "openai")
+	viper.SetDefault("ai.base_url", "https://api.openai.com/v1")
+	viper.SetDefault("ai.model", "gpt-4o-mini")
+	viper.SetDefault("ai.temperature", 0.1)
+	viper.SetDefault("ai.max_tokens", 2048)
+	viper.SetDefault("ai.timeout_seconds", 30)
+	viper.SetDefault("ai.rate_limit_per_hour", 100)
+	viper.SetDefault("ai.global_concurrency", 4)
+	viper.SetDefault("ai.global_daily_token_budget", 2000000)
+	viper.SetDefault("ai.project_daily_token_budget", 500000)
+	viper.SetDefault("ai.project_monthly_token_budget", 8000000)
+	viper.SetDefault("ai.schema_cache_ttl", 3600)
+	viper.SetDefault("ai.nl2sql_enabled", true)
+	viper.SetDefault("ai.insight_enabled", true)
+	viper.SetDefault("ai.proposal_enabled", true)
+	viper.SetDefault("ai.inspection_enabled", true)
+	viper.SetDefault("ai.inspection_interval_minutes", 60)
+	viper.SetDefault("ai.inspection_silence_minutes", 360)
+	viper.SetDefault("ai.inspection_threshold", 30.0)
 
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
@@ -227,6 +293,39 @@ func Load() (*Config, error) {
 	}
 	if cfg.Audit.MaxExportRows <= 0 || cfg.Audit.MaxExportRows > 100000 {
 		cfg.Audit.MaxExportRows = 10000
+	}
+	if cfg.AI.BaseURL == "" {
+		cfg.AI.BaseURL = "https://api.openai.com/v1"
+	}
+	if cfg.AI.Provider == "" {
+		cfg.AI.Provider = "openai"
+	}
+	if cfg.AI.Model == "" {
+		cfg.AI.Model = "gpt-4o-mini"
+	}
+	if cfg.AI.MaxTokens <= 0 || cfg.AI.MaxTokens > 16384 {
+		cfg.AI.MaxTokens = 2048
+	}
+	if cfg.AI.TimeoutSeconds <= 0 || cfg.AI.TimeoutSeconds > 120 {
+		cfg.AI.TimeoutSeconds = 30
+	}
+	if cfg.AI.RateLimitPerHour <= 0 {
+		cfg.AI.RateLimitPerHour = 100
+	}
+	if cfg.AI.GlobalConcurrency <= 0 || cfg.AI.GlobalConcurrency > 32 {
+		cfg.AI.GlobalConcurrency = 4
+	}
+	if cfg.AI.SchemaCacheTTL <= 0 {
+		cfg.AI.SchemaCacheTTL = 3600
+	}
+	if cfg.AI.InspectionIntervalMinutes <= 0 {
+		cfg.AI.InspectionIntervalMinutes = 60
+	}
+	if cfg.AI.InspectionSilenceMinutes <= 0 {
+		cfg.AI.InspectionSilenceMinutes = 360
+	}
+	if cfg.AI.InspectionThreshold <= 0 {
+		cfg.AI.InspectionThreshold = 30
 	}
 
 	// 字符串形式的环境变量覆盖列表配置（逗号分隔）

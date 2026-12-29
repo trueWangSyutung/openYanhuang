@@ -38,6 +38,7 @@ type Service struct {
 	Notification     NotificationService
 	Role             RoleService
 	Analytics        AnalyticsService
+	AI               AIService
 }
 
 // New 创建服务实例
@@ -73,6 +74,7 @@ func New(repo *repository.Repository, cfg *config.Config, c *cache.Cache, hub *r
 	}, newCacheAdapter(c))
 	svc.Device = NewDeviceService(repo, cfg, svc.Access)
 	svc.Config = NewConfigService(repo, c, cfg, svc.Device, svc.IPGroup)
+	svc.AI = NewAIService(repo, cfg, c, svc.Analytics, svc.ExperimentMetric, svc.Approval, svc.Notification)
 
 	return svc
 }

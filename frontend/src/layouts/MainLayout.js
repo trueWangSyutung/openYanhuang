@@ -20,6 +20,8 @@ import {
   LogoutOutlined,
   MobileOutlined,
   DatabaseOutlined,
+  RobotOutlined,
+  ThunderboltOutlined,
   EnvironmentOutlined,
   GlobalOutlined,
   ControlOutlined,
@@ -58,6 +60,18 @@ const menuItems = [
     icon: <DatabaseOutlined />,
     label: '数据分析',
     requires: ['analytics', 'read'],
+  },
+  {
+    key: '/ai-management',
+    icon: <RobotOutlined />,
+    label: 'AI 管理',
+    requires: ['ai_model', 'read'],
+  },
+  {
+    key: '/ai-usage',
+    icon: <ThunderboltOutlined />,
+    label: 'AI 消耗统计',
+    requires: ['ai_model', 'read'],
   },
   {
     key: '/environments',
@@ -101,6 +115,8 @@ function selectedMenuKey(pathname) {
   if (pathname.startsWith('/projects')) return '/projects';
   if (pathname.startsWith('/devices')) return '/devices';
   if (pathname.startsWith('/analytics')) return '/analytics';
+  if (pathname.startsWith('/ai-management')) return '/ai-management';
+  if (pathname.startsWith('/ai-usage')) return '/ai-usage';
   if (pathname.startsWith('/environments')) return '/environments';
   if (pathname.startsWith('/ip-groups')) return '/ip-groups';
   if (pathname.startsWith('/platform-settings')) return '/platform-settings';

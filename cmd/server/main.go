@@ -161,6 +161,9 @@ func main() {
 	if err := svc.AuditLog.StartMaintenance(maintenanceCtx); err != nil {
 		log.Printf("Warning: Failed to start audit log maintenance: %v", err)
 	}
+	if err := svc.AI.StartMaintenance(maintenanceCtx); err != nil {
+		log.Printf("Warning: Failed to start AI maintenance: %v", err)
+	}
 	if err := svc.Approval.StartTimeoutChecker(maintenanceCtx); err != nil {
 		log.Printf("Warning: Failed to start approval timeout checker: %v", err)
 	}
@@ -473,6 +476,31 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				analytics.POST("/retention", perm("analytics", "read"), h.Analytics.Retention)
 				analytics.POST("/event-properties", perm("analytics", "read"), h.Analytics.EventProperties)
 				analytics.POST("/exports", perm("analytics", "read"), h.Analytics.Export)
+			}
+
+			// AI 助手、模型配置与成本配额
+			authenticated.GET("/ai/status", h.AI.Status)
+			ai := authenticated.Group("/ai")
+			{
+				ai.POST("/nl2sql/generate", perm("ai", "use"), h.AI.GenerateNL2SQL)
+				ai.POST("/nl2sql/execute", perm("ai", "use"), h.AI.ExecuteNL2SQL)
+				ai.POST("/experiments/:id/insight", perm("ai", "use"), h.AI.ExperimentInsight)
+				ai.POST("/approvals/:id/summary", perm("ai", "use"), h.AI.ApprovalSummary)
+				ai.POST("/config/proposal", perm("ai", "use"), h.AI.ConfigProposal)
+				ai.GET("/usage", perm("ai_model", "read"), h.AI.Usage)
+				ai.GET("/quotas", perm("ai_model", "read"), h.AI.ListQuotas)
+				ai.PUT("/quotas", perm("ai_model", "manage"), h.AI.SetQuota)
+				ai.POST("/golden-eval", perm("ai_model", "manage"), h.AI.EvaluateGolden)
+				ai.GET("/inspection/alerts", perm("ai", "use"), h.AI.ListAlerts)
+				ai.POST("/inspection/run", perm("ai_model", "manage"), h.AI.RunInspection)
+			}
+			aiModels := authenticated.Group("/ai-models")
+			{
+				aiModels.GET("", perm("ai_model", "read"), h.AI.ListModels)
+				aiModels.POST("", perm("ai_model", "manage"), h.AI.CreateModel)
+				aiModels.PUT("/:id", perm("ai_model", "manage"), h.AI.UpdateModel)
+				aiModels.DELETE("/:id", perm("ai_model", "manage"), h.AI.DeleteModel)
+				aiModels.POST("/:id/test", perm("ai_model", "manage"), h.AI.TestModel)
 			}
 
 			// 角色与细粒度权限

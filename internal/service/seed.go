@@ -78,6 +78,9 @@ var permissionDefs = []permissionDef{
 	{"role", "delete", "删除自定义角色"},
 	{"user", "manage", "管理用户"},
 	{"audit_log", "read", "查看审计日志"},
+	{"ai", "use", "使用 AI 助手"},
+	{"ai_model", "read", "查看 AI 模型与配额"},
+	{"ai_model", "manage", "管理 AI 模型与配额"},
 }
 
 type roleDef struct {
