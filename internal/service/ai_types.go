@@ -166,3 +166,23 @@ type AIInspectionRunResult struct {
 	Silenced int       `json:"silenced"`
 	At       time.Time `json:"at"`
 }
+
+type AIAgentMessage struct {
+	Role    string `json:"role" binding:"required"`
+	Content string `json:"content" binding:"required"`
+}
+
+type AIAgentRequest struct {
+	ProjectID *uuid.UUID       `json:"project_id"`
+	Messages  []AIAgentMessage `json:"messages" binding:"required"`
+}
+
+type AIAgentResponse struct {
+	Reply        string   `json:"reply"`
+	Model        string   `json:"model"`
+	TotalTokens  int64    `json:"total_tokens"`
+	PromptTokens int64    `json:"prompt_tokens"`
+	OutputTokens int64    `json:"output_tokens"`
+	Tools        []string `json:"tools"`
+	Fallback     bool     `json:"fallback"`
+}

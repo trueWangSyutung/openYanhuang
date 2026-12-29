@@ -34,6 +34,7 @@ import { authApi, twoFactorApi } from '../api/api';
 import { getErrorMessage } from '../utils/labels';
 import { hasPermission } from '../utils/permissions';
 import { colors } from '../theme/tokens';
+import AIAgentDrawer from '../components/AIAgentDrawer';
 
 const { Header, Sider, Content } = Layout;
 
@@ -133,9 +134,12 @@ function MainLayout() {
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [twoFactorPassword, setTwoFactorPassword] = useState('');
   const [twoFactorLoading, setTwoFactorLoading] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { user, setUser, logout } = useAuthStore();
+  const projectMatch = location.pathname.match(/^\/projects\/([0-9a-fA-F-]{36})/);
+  const contextProjectId = projectMatch?.[1] || new URLSearchParams(location.search).get('project_id') || undefined;
 
   useEffect(() => {
     authApi
@@ -277,12 +281,23 @@ function MainLayout() {
             />
             <Typography.Text type="secondary">云配置 · AB 实验 · 设备治理 · 数据合规</Typography.Text>
           </Space>
-          <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
-            <Space style={{ cursor: 'pointer' }}>
-              <Avatar style={{ backgroundColor: colors.brand }} icon={<UserOutlined />} />
-              <span>{user?.username || '用户'}</span>
-            </Space>
-          </Dropdown>
+          <Space size={12}>
+            <Button
+              type="primary"
+              ghost
+              icon={<RobotOutlined />}
+              onClick={() => setAgentOpen(true)}
+              aria-label="打开 AI Agent 对话"
+            >
+              AI 助手
+            </Button>
+            <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
+              <Space style={{ cursor: 'pointer' }}>
+                <Avatar style={{ backgroundColor: colors.brand }} icon={<UserOutlined />} />
+                <span>{user?.username || '用户'}</span>
+              </Space>
+            </Dropdown>
+          </Space>
         </Header>
         <Content style={{ margin: 20, padding: 0, minHeight: 280 }}>
           <Outlet />
@@ -321,6 +336,11 @@ function MainLayout() {
           </Space>
         )}
       </Modal>
+      <AIAgentDrawer
+        open={agentOpen}
+        onClose={() => setAgentOpen(false)}
+        projectId={contextProjectId}
+      />
     </Layout>
   );
 }

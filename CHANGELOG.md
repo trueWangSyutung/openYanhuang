@@ -24,6 +24,8 @@ All notable changes to this project will be documented in this file.
 - 24 条 NL2SQL Golden Set 与回归评测
 - 实验 AI 解读、审批 AI 摘要、配置 AI 提案、巡检去重/静默/通知
 - AI Markdown 统一 DOMPurify 清洗渲染与 Provider 失败降级路径
+- 顶部导航常驻 AI 助手入口与右侧抽屉 Agent 对话
+- Agent SSE 流式输出、停止生成、多轮上下文和项目上下文自动绑定
 - React 管理端数据分析页面、跨环境同步差异页面、设备隐私操作、审批模板安装和字段差异弹窗
 - 大厂 CRM 风格界面改造：统一设计 Token、PageShell、MetricCard、SectionCard、FilterBar、StatusTag、DataTable
 - 运营工作台、项目 360、设备 360 Drawer、实验决策看板、审批字段差异和响应式登录页

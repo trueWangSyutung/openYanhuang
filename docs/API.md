@@ -2574,3 +2574,33 @@ POST /api/v1/ai/inspection/run
 ```
 
 Golden set 包含 24 条自然语言→期望 SQL，用于回归校验。巡检按项目指纹去重，静默窗口内不重复通知。
+
+### 26.7 Agent 流式对话
+
+```http
+POST /api/v1/ai/agent/chat/stream
+Accept: text/event-stream
+Content-Type: application/json
+
+{
+  "project_id": "uuid（可选，传入时绑定项目上下文）",
+  "messages": [
+    {"role": "user", "content": "这个项目目前有哪些实验？"}
+  ]
+}
+```
+
+响应为 SSE 事件流：
+
+```text
+event: token
+data: {"delta":"文本片段"}
+
+event: done
+data: {"reply":"完整回答","model":"...","total_tokens":123,"tools":[]}
+
+event: error
+data: {"error":"错误原因"}
+```
+
+服务端注入项目概览、环境、应用、配置组、实验、待审批数量、设备总量和在线数等上下文。响应头包含 `X-Accel-Buffering: no` 避免 Nginx 缓冲。

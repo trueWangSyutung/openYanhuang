@@ -51,6 +51,33 @@ func TestHTTPProviderMapsUpstreamError(t *testing.T) {
 	}
 }
 
+func TestHTTPProviderChatStream(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: {\"model\":\"stream-model\",\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n"))
+		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"好\"}}],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2}}\n\n"))
+		_, _ = w.Write([]byte("data: [DONE]\n\n"))
+	}))
+	defer server.Close()
+	provider := NewHTTPProvider()
+	var chunks []string
+	result, err := provider.ChatStream(context.Background(), ModelConfig{
+		Provider: "openai", BaseURL: server.URL, Model: "stream-model", Timeout: 5 * time.Second,
+	}, []ChatMessage{{Role: "user", Content: "hi"}}, func(delta string) error {
+		chunks = append(chunks, delta)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("stream failed: %v", err)
+	}
+	if result.Content != "你好" || len(chunks) != 2 {
+		t.Fatalf("unexpected stream content=%q chunks=%v", result.Content, chunks)
+	}
+	if result.PromptTokens != 7 || result.OutputTokens != 2 {
+		t.Fatalf("unexpected stream usage: %+v", result)
+	}
+}
+
 func TestGoldenCasesLoad(t *testing.T) {
 	cases, err := GoldenCases()
 	if err != nil {

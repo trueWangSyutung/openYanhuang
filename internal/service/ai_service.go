@@ -38,6 +38,7 @@ type AIService interface {
 	EvaluateGolden(ctx context.Context, userID uuid.UUID) (*AIGoldenResult, error)
 	ListInspectionAlerts(projectID *uuid.UUID, page, pageSize int) ([]model.AIInspectionAlert, int64, error)
 	RunInspection(ctx context.Context) (*AIInspectionRunResult, error)
+	AgentChatStream(ctx context.Context, req AIAgentRequest, userID uuid.UUID, emit func(delta string) error) (*AIAgentResponse, error)
 	StartMaintenance(ctx context.Context) error
 }
 

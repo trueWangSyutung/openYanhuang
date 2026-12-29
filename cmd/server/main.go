@@ -487,6 +487,7 @@ func registerRoutes(r *gin.Engine, h *handler.Handler, svc *service.Service, db 
 				ai.POST("/experiments/:id/insight", perm("ai", "use"), h.AI.ExperimentInsight)
 				ai.POST("/approvals/:id/summary", perm("ai", "use"), h.AI.ApprovalSummary)
 				ai.POST("/config/proposal", perm("ai", "use"), h.AI.ConfigProposal)
+				ai.POST("/agent/chat/stream", perm("ai", "use"), h.AI.AgentChatStream)
 				ai.GET("/usage", perm("ai_model", "read"), h.AI.Usage)
 				ai.GET("/quotas", perm("ai_model", "read"), h.AI.ListQuotas)
 				ai.PUT("/quotas", perm("ai_model", "manage"), h.AI.SetQuota)

@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -26,6 +28,7 @@ type AIHandler interface {
 	EvaluateGolden(c *gin.Context)
 	ListAlerts(c *gin.Context)
 	RunInspection(c *gin.Context)
+	AgentChatStream(c *gin.Context)
 }
 
 type aiHandler struct {
@@ -281,4 +284,43 @@ func (h *aiHandler) RunInspection(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
+}
+
+func (h *aiHandler) AgentChatStream(c *gin.Context) {
+	var req service.AIAgentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if req.ProjectID != nil && *req.ProjectID != uuid.Nil {
+		if !h.h.requireProjectAccess(c, *req.ProjectID, "project", "read") {
+			return
+		}
+	}
+	c.Header("Content-Type", "text/event-stream")
+	c.Header("Cache-Control", "no-cache")
+	c.Header("Connection", "keep-alive")
+	c.Header("X-Accel-Buffering", "no")
+	flusher, _ := c.Writer.(http.Flusher)
+	writeEvent := func(event string, payload interface{}) error {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", event, data); err != nil {
+			return err
+		}
+		if flusher != nil {
+			flusher.Flush()
+		}
+		return nil
+	}
+	result, err := h.svc.AI.AgentChatStream(c.Request.Context(), req, currentUserID(c), func(delta string) error {
+		return writeEvent("token", gin.H{"delta": delta})
+	})
+	if err != nil {
+		_ = writeEvent("error", gin.H{"error": err.Error()})
+		return
+	}
+	_ = writeEvent("done", result)
 }
