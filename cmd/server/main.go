@@ -26,6 +26,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -125,7 +126,7 @@ func main() {
 
 	var analyticsDB *sql.DB
 	if cfg.Analytics.DatabaseDSN != "" {
-		analyticsDB, err = sql.Open("postgres", cfg.Analytics.DatabaseDSN)
+		analyticsDB, err = sql.Open("pgx", cfg.Analytics.DatabaseDSN)
 		if err != nil {
 			slog.Warn("analytics_database_open_failed", "error", err)
 			analyticsDB = nil
