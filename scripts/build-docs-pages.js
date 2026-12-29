@@ -5,6 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'docs-site');
 const output = path.join(root, 'dist', 'docs-pages');
+const basePath = process.env.YANHUANG_DOCS_BASE_PATH || '/openYanhuang/';
 
 async function main() {
   const { marked } = await import('marked');
@@ -31,7 +32,7 @@ async function main() {
     const html = marked.parse(markdown);
     const outputPath = path.join(output, `${item.page}.html`);
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    fs.writeFileSync(outputPath, renderPage(config, item.page, html, pages));
+    fs.writeFileSync(outputPath, renderPage(config, item.page, html, pages, basePath));
   }
 
   fs.copyFileSync(path.join(root, 'assets/logo/yanhuang-logo-256.png'), path.join(output, 'logo.png'));
@@ -41,10 +42,10 @@ async function main() {
   fs.writeFileSync(path.join(output, 'index.html'), fs.readFileSync(path.join(output, 'README.html')));
 }
 
-function renderPage(config, currentPage, content, pages) {
+function renderPage(config, currentPage, content, pages, basePath) {
   const nav = config.navigation.groups.map((group) => {
     const items = group.pages.map((page) => {
-      const href = `${page}.html`;
+      const href = `${basePath}${page}.html`;
       const label = pageLabel(page);
       return `<a class="nav-item ${page === currentPage ? 'active' : ''}" href="${href}">${label}</a>`;
     }).join('');
@@ -58,13 +59,13 @@ function renderPage(config, currentPage, content, pages) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${config.title}</title>
   <meta name="description" content="${escapeHtml(config.description || '')}" />
-  <link rel="icon" href="favicon.png" type="image/png" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="${basePath}favicon.png" type="image/png" />
+  <link rel="stylesheet" href="${basePath}styles.css" />
 </head>
 <body>
   <div class="layout">
     <aside class="sidebar">
-      <a class="brand" href="index.html"><img src="logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
+      <a class="brand" href="${basePath}index.html"><img src="${basePath}logo.png" alt="YanHuang logo" /><span>炎黄文档</span></a>
       ${nav}
     </aside>
     <main class="content">
@@ -84,7 +85,7 @@ function renderPage(config, currentPage, content, pages) {
       mermaid.initialize({ startOnLoad: true, theme: 'default' });
     }
   </script>
-  <script src="app.js"></script>
+  <script src="${basePath}app.js"></script>
 </body>
 </html>`;
 }

@@ -18,6 +18,9 @@
     "web-vitals": "^2.1.4",
     "zustand": "^4.5.0"
   },
+  "devDependencies": {
+    "yaml": "^2.7.0"
+  },
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
